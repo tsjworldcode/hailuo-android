@@ -1,0 +1,20 @@
+# Android / Gradle / IDE
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# 签名与密钥（绝不入库）
+*.jks
+*.keystore
+keystore.properties
+*.aab
+
+# 本机环境
+.env
+.env.*

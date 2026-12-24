@@ -1,0 +1,26 @@
+# 海螺安卓客户端（hailuo-android）
+
+面向 Android 的海螺节点客户端：一个通用 App，打开后输入自己的海螺节点网页地址、站主用户名和密码即可登录；登录后由 Android 系统 WebView 加载该节点的网页端，界面与后续操作与网页端保持一致。
+
+- **当前阶段**：规划阶段（仅落地计划文档，尚未创建 Android 工程）
+- **推荐路线**：Kotlin + Jetpack Compose 原生外壳 + Android System WebView 加载节点网页端
+- **完整落地计划**：[docs/PLAN.md](docs/PLAN.md)
+- **与现有仓库的关系**：不修改 Worker A / Worker B；网页端（`hailuo-node-cf/web`）只做少量向后兼容的 App 适配（自动填充、Blob 下载、登录态桥接），普通浏览器行为不变
+
+## 核心事实
+
+1. 海螺每个节点本身就有独立的网页端（Cloudflare Pages 站点或自定义域名），登录页已经知道如何去连本节点的接口。
+2. App 里输入的“节点网址”应当是**节点网页端地址**（例如 `https://xxx.pages.dev` 或自定义域名），不是 Worker A / Worker B 地址。
+3. 登录、发帖、私信、群聊等核心逻辑都在网页端；App 不做第二套 UI，因此网页端更新后 App 内自动同步。
+
+## 首版建议交付顺序
+
+| 阶段 | 目标 | 预计 |
+|---|---|---|
+| Phase 0 | 环境搭建 + 真机 WebView 能力验证 | 1–2 人天 |
+| Phase 1 | 可安装的 MVP 外壳（节点输入、WebView、文件选择、返回键、权限） | 4–6 人天 |
+| Phase 2 | 原生三框登录 + 网页自动填充 + 保持登录 | 3–5 人天 |
+| Phase 3 | Blob 下载、通话/扫码、移动端真机回归 | 5–8 人天 |
+| Phase 4 | 签名 release APK、CI、发布说明 | 2–3 人天 |
+
+> 详细任务、验收标准、风险与待确认事项见 [docs/PLAN.md](docs/PLAN.md)。
