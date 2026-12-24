@@ -4,7 +4,8 @@
 
 - **包名（applicationId）**：`io.github.tsjworldcode.hailuome`（已定；显示名「海螺」）
 - **最低 Android 版本**：Android 10（`minSdk 29`，覆盖约 94% 活跃设备）
-- **当前阶段**：Phase 0 基本完成，Phase 1 进行中（已可构建 debug APK，并在 Android 16 模拟器加载测试节点登录页；测试账号登录返回 `AUTH_INVALID` 待确认）
+- **当前阶段**：Phase 0 完成、Phase 1 初始外壳验收通过（Android 16 模拟器已实测站主登录、首页/个人/关注/记录/消息/群聊/通知/设置、文字与图片发帖及删帖、退出登录；测试数据已清理）；下一步 Phase 2
+- **已知待办**：强杀进程后登录态丢失（Phase 2 W2）；Blob 导出/备份（Phase 3 W3）；真机补验语音采音与扫码；测试节点历史私信解密失败待桌面浏览器对照
 - **技术栈**：Kotlin 2.3.21 + Jetpack Compose + AGP 8.13.2 / Gradle 8.14.3；compileSdk/targetSdk 36，minSdk 29
 - **测试方式**：先使用 Android 模拟器（`hailuo_api36` / `hailuo_api29`），无真机；实测报告见 [docs/WEBVIEW-CAPABILITY-REPORT.md](docs/WEBVIEW-CAPABILITY-REPORT.md)
 - **本机构建**：JDK 21 / Android SDK / AVD 安装在 `E:\android-toolchain`，构建命令 `.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug`

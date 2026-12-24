@@ -8,6 +8,7 @@
 | 工程 | `hailuo-android`（包名 `io.github.tsjworldcode.hailuome`） |
 | 测试节点 | `https://hailuo-web-5da477-67d8947e7678d16c63786f498d09.pages.dev`（HTTP 200，`/deploy-env.json` 200，`/auth/login-params` 200） |
 | 测试方式 | 纯软件：Android Emulator（AVD），无真机 |
+| 本版更新 | 2026-12-24 续测：使用确认后的测试凭证完成站主登录与登录后核心页面/写操作/退出流程验证 |
 
 > 本报告不记录测试账号密码；截图保存在本机临时目录，不提交仓库。
 
@@ -34,28 +35,59 @@
 | 麦克风运行时权限 / `onPermissionRequest` | ✅ 权限链路通过 | `getUserMedia({audio:true})` 触发系统「允许海螺录音」权限弹窗；授权后到达音频采集阶段 |
 | `getUserMedia` 实际采音 / 语音通话 | ⚠️ 模拟器不可验证 | 权限链路正常，但模拟器返回 `NotReadableError: Could not start audio source`（无可用宿主音频输入；带/不带 `-no-audio` 均如此）；需真机验证真实采音与通话质量 |
 | Blob 下载（`a[download]`） | ❌ 按预期失败 | 点击触发后无保存/分享弹窗，`/sdcard/Download` 无文件 → 证实必须在 Phase 3 做 W3 Blob 保存桥（原生保存/分享） |
-| 节点站主登录 | ⚠️ 被凭证阻塞 | 页面正确提交并回显 `Incorrect username or password...`（`AUTH_INVALID`）。使用用户提供的测试账号出现 1 次失败（节点 15 分钟窗口上限 5 次失败），需确认/重置测试凭证后再验证登录后的页面 |
+| 节点站主登录 | ✅ 通过 | 使用确认后的测试凭证登录成功（过程约 20–30s，页面显示 `Logging in...`，期间完成 PBKDF2 + vault/DM 初始化）；首次误用旧凭证的失败已由用户更正凭证后排除 |
 | Android 10（API 29）自带 WebView 74 | ❌ 不兼容 → 已加防护 | WebView 74 报 `Uncaught SyntaxError: Unexpected token .` / `?.`，登录门禁无法水合，只剩静态壳；已新增 `WebViewVersionPolicy`（要求 WebView 主版本 ≥ 100），在 API 29 模拟器实测显示「系统 WebView 版本过旧」提示页并阻止连接 |
 
-## 3. 关键发现
+## 3. 登录后实测（2026-12-24 续测）
+
+> 模拟器为 Android 16 / WebView 133；每条路由首次打开约需等待 10–12 秒（首次登录约 20–30 秒）。所有写操作测试帖均已删除，测试节点无遗留测试数据。
+
+| 场景 | 结果 | 说明 |
+|---|---|---|
+| 首页时间线 | ✅ | 登录后进入 Home：左侧导航、顶部 tab、发帖框、Feed 内容、链接预览与新闻配图（Worker B 媒体）正常渲染 |
+| 个人主页 | ✅ | 头像、昵称、handle、关注数、加入时间、邮箱、节点地址、QR 入口与本人帖子列表（Edit/Delete 按钮）正常 |
+| 关注管理 | ✅ | Following management、好友请求、添加关注表单、扫码入口（Scan image QR / Scan screen QR / Open camera scan）正常渲染 |
+| 记录（私有记录） | ✅ | Notes 列表、附件提示、输入框渲染正常；历史一条记录内容显示为 `?`（见问题 2） |
+| 消息（私信） | ✅ | Messages 好友列表（海螺二号 / 美国海螺）、添加好友入口渲染；历史消息预览出现 `??` 且控制台反复报解密失败（见问题 2） |
+| 群聊 | ✅ | Groups 1 total、创建/加入/退出/解散按钮、群条目 `rrr` 渲染正常 |
+| 通知 | ✅ | 通知列表含好友请求接受/拒绝按钮、首次接触警示徽标、Mark all read 正常 |
+| 注册中心登记 | ✅ | 显示 `Registry enrollment complete`，registry 列表持续加载（未等完整列表） |
+| 设置 | ✅ | Account & Security 分组、密码/TOTP 区、外观等 tab 正常加载；窄屏下 tab 横向被截断（见问题 3） |
+| 文字发帖 | ✅ | 首页发帖框输入 ASCII 文本并 Post，Feed 立即出现新帖（`now`）；随后在个人主页删除成功（确认弹窗） |
+| 图片发帖 | ✅ | 通过 Photo Picker 选择本地图片 → 预览 → 填写文字 → Post；上传成功后 Feed 与个人主页显示配图；随后删除成功 |
+| 个人主页删除帖子 | ✅ | 点击 Delete 弹出确认框（显示 post ID），确认后帖子移除 |
+| 切后台再回来 | ✅ | Home 键回桌面再打开 App，仍停留在原页面（Profile）并保持登录态 |
+| 退出登录 | ✅ | 点击 Log out 弹出确认框；确认后回到登录门禁，用户名保留预填；无崩溃 |
+| 强杀进程后重开 | ⚠️ 预期行为 | `am force-stop` 后重新启动回到节点输入页（最近节点保留），再次进入节点回到登录页；证明 `sessionStorage` 登录态不耐进程被杀 → 需要 Phase 2 W2「保持登录」桥接 |
+| 路由内状态刷新 | ℹ️ 现有网页行为 | 发帖后个人主页首次打开显示旧列表，返回再进/刷新后出现新帖（SPA 岛状态缓存）；非 WebView 专属问题，Phase 3 移动端体验时一并确认 |
+
+### 续测发现的体验/环境问题
+
+1. **加载速度偏慢**：首次进入节点到登录页约 5–10 秒，登录约 20–30 秒，各路由首次切换约 10–12 秒。需在正常网络/真机上复测，区分模拟器（无 KVM 之外仍有 SwiftShader/网络延迟）与网页自身耗时；若是普遍现象，Phase 3 要做性能排查。
+2. **历史加密数据解密失败**：登录后控制台每约 30 秒重复输出 `[dm] inbox/outbox decrypt failed ... reason=OperationError`，笔记页显示 `?`、部分私信预览显示 `??`。原因推测是测试节点经过多次重置/凭证变更，旧 DM 身份/保险箱密钥与当前登录身份不匹配（网页端已知有「重新生成并备份私信身份」恢复路径）。需在桌面浏览器用同一账号对照确认；若浏览器同样报错则不是 App 问题。私信/群聊加密发送需在重新生成/对齐身份后另测。
+3. **窄屏设置页 tab 截断**：411dp 宽度下 Setting 顶部 tab（Account & Security / Appearance / Content…）右侧超出屏幕；属于既有网页移动端布局问题，可纳入 Phase 3 的 W4 小修。
+4. **登录后 DOM 区域导航确认**：系统返回键在同源页面历史栈内生效；灯箱/抽屉等 DOM 覆盖层的返回行为待测（Phase 3 清单）。
+5. **Blob 导出未变**：仍未实现原生桥；设置页数据导出/私信备份等场景需等 Phase 3 W3 后再验。
+
+## 4. 关键发现
 
 1. **Android 10 系统版本本身没问题，但老 WebView 是实际门槛**：`minSdk 29` 正确；然而个别 Android 10 老镜像/老设备自带 WebView 74 这类 2019 年版本，无法解析现代 JS。必须在启动时检查 WebView 版本（已实现，最低主版本 100），并引导用户更新 Android System WebView / Chrome。
 2. **Blob 下载确实不可用**：WebView 点击 `<a download href=blob:...>` 无任何反应，下载目录为空；Phase 3 的网页 `saveBlob` 统一入口 + 原生保存/分享桥是必需项。
-3. **文件选择与权限链路打通**：系统 Photo Picker 与运行时麦克风权限都能从 WebView 正常唤起；`accept` 过滤已生效（测试页请求 image/video 时打开的是照片选择器）。
+3. **文件选择与权限链路打通**：系统 Photo Picker 与运行时麦克风权限都能从 WebView 正常唤起；`accept` 过滤已生效（测试页请求 image/video 时打开的是照片选择器）；真实图片发帖上传成功。
 4. **模拟器音频是测试盲区**：语音通话/语音条的真实采音必须在真机验证；模拟器只能验证权限与调用链。
 5. **edge-to-edge 需要显式处理**：Android 15+ 下 WebView 内容会画到状态栏下面，必须加系统栏 insets；已在 `WebScreen` 与首屏修复。
-6. **测试凭证阻塞登录后验证**：阶段 0 目前能证明登录页加载与错误回显正常，但无法进入已登录的首页/发帖/私信等页面；需要确认测试节点站主账号的密码（或重置测试站主凭证）后继续。
+6. **保持登录必须做 W2**：强杀进程后登录态丢失已实测确认；热切后台正常。
 
-## 4. Phase 0 结论与遗留项
+## 5. Phase 0 结论与遗留项
 
-- **已完成**：工具链安装、工程骨架、模拟器双版本（Android 16 / Android 10）跑通、WebView 核心能力实测、入边缘 insets 修复、WebView 版本门槛与提示页、9 个单元测试、Phase 1 初始外壳（节点输入/最近节点/WebView 配置/外链拦截/文件选择/权限/错误页/根菜单）。
+- **已完成**：工具链安装、工程骨架、模拟器双版本（Android 16 / Android 10）跑通、WebView 核心能力实测、insets 修复、WebView 版本门槛与提示页、9 个单元测试、登录成功与登录后核心页面/文字与图片发帖/删帖/退出冒烟、Phase 1 初始外壳。
 - **待补**：
-  - 确认测试账号密码 → 在 API 36 模拟器完成站主登录，验证首页、发帖、私信、群聊、设置等页面（Phase 0 收尾 + Phase 1 验收）。
-  - 真机补验：语音/麦克风真实采集、通话音频路由、扫码（模拟器虚拟相机不适合真实二维码）、国产 ROM WebView 差异。
-  - Phase 2 开始前：按 W1/W2 修改 `hailuo-node-cf/web`（自动填充登录、JWT 桥接）。
+  - 真机补验：语音/麦克风真实采集、通话音频路由、扫码（模拟器虚拟相机不适合真实二维码）、国产 ROM WebView 差异、真实性能。
+  - Phase 2：按 W1/W2 修改 `hailuo-node-cf/web`（自动填充登录、JWT 桥接），并完成原生首屏三输入 + 保持登录 + 多节点。
+  - Phase 3：W3 Blob 保存桥；私信加密数据在桌面浏览器对照；设置页窄屏 tab 等 W4 小修。
   - 相机拍照直出（FileProvider）与系统文件选择器完整性（目前走系统文件选择器/Photo Picker；下一步可加「拍照」入口）。
 
-## 5. 复现步骤（PowerShell）
+## 6. 复现步骤（PowerShell）
 
 ```powershell
 $env:JAVA_HOME = 'E:\android-toolchain\jdk\jdk-21.0.13.1+2'
