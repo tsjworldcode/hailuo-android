@@ -4,7 +4,7 @@
 |---|---|
 | 文档版本 | v1.0 |
 | 日期 | 2026-12-24 |
-| 状态 | 实施中（v1.4）：Phase 0 已完成（工具链/工程骨架/模拟器能力与登录后实测通过）；Phase 1 初始外壳已验收；下一步 Phase 2（原生三输入登录 + 网页自动填充 + 保持登录） |
+| 状态 | 实施中（v1.5）：Phase 0/1/2/3 核心已完成（网页桥接 W1/W2/W3 已部署测试节点；安卓 16 模拟器自动登录、冷启动免密恢复、错误密码、退出、保持登录关闭、旧页降级、W3 保存文件均通过）；下一步 Phase 4 发布工程化与真机补验 |
 | 目标平台 | Android（首版只做 Android） |
 | 关联仓库 | 本仓库 `E:\project\hailuo-android`（新建）；网页端 `E:\project\hailuo-node-cf\web`（只做少量适配） |
 | 不修改 | Worker A / Worker B 的运行时代码与接口契约（首版） |
@@ -364,11 +364,13 @@ adb devices
 
 > 估算按单人投入、含自测，不含等待外部配合；实际以真机兼容结果浮动。每阶段结束产出一个可安装 APK + 对应验收记录。
 
-### 实施进展（2026-12-24）
+### 实施进展（2026-12-24 / 2026-12-25 更新）
 
 - **Phase 0 已完成（2026-12-24）**：工具链（JDK 21 / Gradle 8.14.3 / AGP 8.13.2 / Android SDK 36 / AVD API 36 与 29）已装好；工程骨架可构建，单元测试 9/9；能力与登录后实测见 `docs/WEBVIEW-CAPABILITY-REPORT.md`。
-- **Phase 1 初始外壳已验收**：首屏节点输入（HTTPS 校验/规范化/最近节点）、WebView 安全配置与同源/外链拦截、文件选择、麦克风/摄像头权限链路、错误覆盖页、根返回菜单、WebView 版本门槛；在 Android 16 模拟器完成真实站主登录、页面冒烟（首页/个人主页/关注/记录/消息/群聊/通知/设置/注册）、文字发帖/删帖、图片发帖/删帖、切后台恢复、退出登录；测试帖已清理。尚未完成：相机拍照直出入口、灯箱/抽屉返回细节。
-- **待补/转入后续**：真实私信加密与语音采音需在桌面浏览器/真机补验（测试节点历史私信解密 `OperationError`，疑似凭证重置后的旧身份不匹配）；Blob 下载在 WebView 中确认不工作（Phase 3 W3）；强杀进程后登录态丢失已实测（Phase 2 W2 解决）；模拟器首次路由加载较慢（约 10–12s），真机/正常网络复测。
+- **Phase 1 初始外壳已验收**：节点输入（HTTPS 校验/规范化/最近节点）、WebView 安全配置与同源/外链拦截、文件选择、麦克风/摄像头权限链路、错误覆盖页、根返回菜单、WebView 版本门槛；Android 16 模拟器完成真实站主登录、核心页面冒烟、文字/图片发帖与删帖、切后台恢复、退出登录。
+- **Phase 2 已完成（2026-12-25）**：原生首屏「节点网址 + 用户名 + 密码 + 保持登录」；网页端 `hailuo-node-cf` 提交 `431e9c21`（W1 自动填充 `SiteAuthGate` 一次性消费首屏凭据、W2 `ownerSession`/`auth` 与 Keystore 会话读写清理、W3 `saveBlobAsFile` 统一下载）；原生 `SessionVault`（Android Keystore AES-GCM，按 origin 隔离）、`HailuoAppBridge`（WebMessageListener + 文档开始注入 JWT）、冷启动自动恢复上次节点（`resume_origin` + vault 存在判断）；模拟器验证自动登录、强杀重开免密、错误密码单次报错、退出清会话、关闭保持登录不回灌、旧页面降级。
+- **Phase 3 核心已完成（2026-12-25）**：W3 Blob 原生分块保存（128KB/base64，50MB 上限，写入系统 `下载/Hailuo`，后台执行，Toast 提示）实测保存 54 字节测试文件成功；`DmBackupPanel` / `LocalDataPanel` / `PrivateNotes` / `NodeMigratePanel` 5 处全部接入；设置页顶部 Tab 为可横向滚动 chip（非截断缺陷）。
+- **待补/转入后续**：真机补验语音采音/通话音频路由、扫码、国产 ROM WebView；TOTP 真实账号自动填充回归；设置页真实导出按钮 UI 点击回归；桌面浏览器同账号对照测试节点历史私信解密 `OperationError`（疑似凭证重置后旧 DM 身份不匹配）；Phase 4 签名 release APK、R8 规则（保留桥接接口）与 GitHub Actions。
 
 ### Phase 0 — 环境与可行性验证（1–2 人天）
 
@@ -570,3 +572,4 @@ adb devices
 | v1.2 | 2026-12-24 | 锁定包名 `io.github.tsjworldcode.hailuome`（说明 `com.hailuome-node.android` 连字符不合法）；确认 minSdk 29；登记测试节点并验证可达；新增 §10.2 无真机时的模拟器软件测试方案；本机硬件/虚拟化探测结果入档 |
 | v1.3 | 2026-12-24 | 开工记录：工具链与工程骨架落地、模拟器能力实测报告入档（`docs/WEBVIEW-CAPABILITY-REPORT.md`）；新增 WebView 主版本 ≥ 100 门槛；确认允许修改 `hailuo-node-cf/web`；记录测试账号登录返回 AUTH_INVALID 与模拟器音频限制 |
 | v1.4 | 2026-12-24 | 登录后续测：确认凭证后登录成功；完成首页/个人主页/关注/记录/消息/群聊/通知/注册/设置冒烟及文字与图片发帖、删帖、切后台恢复、退出登录；记录历史私信解密失败、模拟器加载较慢、设置页窄屏 tab 截断；Phase 0 完成、Phase 1 初始外壳验收 |
+| v1.5 | 2026-12-25 | Phase 2/3 落地：原生首屏三输入 + 保持登录、Keystore 会话库、`HailuoAppBridge`（W1/W2/W3）、冷启动免密恢复与 document-start JWT 注入；网页端 `431e9c21` 并部署测试节点；Blob 原生分块保存接入 4 组件 5 入口并实测写入 `下载/Hailuo`；模拟器回归通过；设置页 tab 更正为横向可滚动 |

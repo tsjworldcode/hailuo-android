@@ -54,12 +54,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import io.github.tsjworldcode.hailuome.data.LoginCredentials
+import io.github.tsjworldcode.hailuome.data.SessionVault
 import io.github.tsjworldcode.hailuome.web.FileChooserSupport
+import io.github.tsjworldcode.hailuome.web.HailuoAppBridge
 import io.github.tsjworldcode.hailuome.web.HailuoWebViewFactory
 import io.github.tsjworldcode.hailuome.web.OriginPolicy
 
 private class WebViewHolder {
     var webView: WebView? = null
+    var appBridge: HailuoAppBridge? = null
 }
 
 private data class PendingWebPermission(
@@ -73,10 +77,15 @@ private data class PendingWebPermission(
  * - 只允许当前节点 origin 留在 WebView 内，其他链接交给系统浏览器
  * - 文件选择、麦克风/摄像头权限通过原生权限流程处理
  * - HTTPS 证书错误一律拒绝；根页面返回键弹出原生菜单
+ * - 通过 HailuoAppBridge 向当前节点页面提供首屏登录凭据与 Keystore 登录态（W1/W2）
  */
 @Composable
 fun WebScreen(
     origin: String,
+    initialLogin: LoginCredentials?,
+    rememberLogin: Boolean,
+    sessionVault: SessionVault,
+    onCredentialsConsumed: () -> Unit,
     onSwitchNode: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -220,11 +229,24 @@ fun WebScreen(
                     }
 
                     holder.webView = this
+                    val bridge = HailuoAppBridge(
+                        context = viewContext.applicationContext,
+                        origin = origin,
+                        rememberLogin = rememberLogin,
+                        initialCredentials = initialLogin,
+                        sessionVault = sessionVault,
+                        onCredentialsConsumed = onCredentialsConsumed,
+                    )
+                    holder.appBridge = bridge
+                    // 冷启动/重进节点：若本机 Keystore 有该节点 JWT，则在文档开始时注入 sessionStorage
+                    bridge.attach(this, sessionVault.get(origin))
                     loadUrl(origin)
                 }
             },
             onRelease = { view ->
                 holder.webView = null
+                holder.appBridge?.close()
+                holder.appBridge = null
                 pendingFileCallback?.onReceiveValue(null)
                 pendingFileCallback = null
                 pendingPermission?.request?.deny()

@@ -107,3 +107,38 @@ adb.exe shell am start -n io.github.tsjworldcode.hailuome/.MainActivity
 ```
 
 > 说明：`-no-audio` 用于无宿主音频设备的无头环境；语音采音验证时需要去掉该参数并使用有音频设备的真机/环境。
+
+## 7. Phase 2/3 原生桥接实测（2026-12-25）
+
+> 网页端适配已提交 `hailuo-node-cf` 仓库 `431e9c21` 并部署到测试节点 Pages（`site-version` `1.1.26122423.17` → `1.1.26122423.41`，未改 Worker A/B）；安卓端提交见本仓最新 commit。
+
+### 7.1 桥接协议（W1/W2/W3）
+
+- 原生通过 `WebViewCompat.addWebMessageListener` 注册 `window.hailuoAndroidBridge`（仅当前节点 origin 主 frame）；所有消息再校验 `sourceOrigin` / `isMainFrame`，不打印消息内容与凭据日志。
+- W1：`consumeInitialLogin` / `discardInitialLogin`。首屏密码只在内存中交付一次，交付后原生立即清空并通知上层清掉 state；网页端 `appAutoFillAttempted` 保证自动提交只做一次。
+- W2：登录成功后网页 `saveSession(token)` 交原生 Keystore（AES-GCM，按 origin 隔离）保存（尊重「保持登录」开关）；冷启动原生在 document start 将 JWT 写入 `sessionStorage`（并移除登出后的旧注入），网页恢复会话时仍走 `getMe` 校验，401/登出调 `sessionClear` 清原生存储。
+- W3：网页 `saveBlobAsFile()` 在 App 内把 Blob 按 128KB 分块（Base64）发给原生，原生后台线程写入临时文件并落地到系统「下载/Hailuo」；单文件上限 50MB。浏览器保持 `a[download]`。
+- 网页端 4 个组件共 5 处下载入口统一改走 `saveBlobAsFile`：`DmBackupPanel`、`LocalDataPanel`、`PrivateNotes`（附件下载 + 导出）、`NodeMigratePanel`。网页契约 `test-site-auth-gate-logic` 39/0、`test:m7-18` 13/0、web typecheck 0 error、build 成功。
+
+### 7.2 安卓模拟器回归结果（Android 16 / WebView 133）
+
+| 场景 | 结果 | 说明 |
+|---|---|---|
+| 首屏三输入自动登录（保持登录开） | ✅ | 输入节点/用户名/密码点「登录并打开」后直接进入首页，未停留在登录页；约 30 秒（模拟器 PBKDF2/初始化耗时）|
+| 强杀进程后冷启动免密恢复 | ✅ | `am force-stop` 后重开直接回到节点首页；发帖框正常可用（见下方时序修复）；无「会话失效」提示 |
+| 登录态恢复时序修复 | ✅ | 首版仅靠异步桥接回填时有「门禁已登录但 InlineComposer 显示会话失效」；改为 document-start 注入 JWT 后复测正常 |
+| 错误密码 | ✅ | 自动提交一次后在网页登录页显示 `Incorrect username or password...`；无循环重试、无崩溃 |
+| 退出登录 | ✅ | 确认弹窗 → 回登录页；强杀后再开回到首屏（原生会话与自动恢复已清）|
+| 关闭「保持登录」 | ✅ | 登录成功但强杀重开回到首屏（未保存 JWT）|
+| 旧页面降级（无桥接调用） | ✅ | 加载仅含普通页面的本地测试站正常渲染、不崩溃；无自动登录副作用 |
+| W3 原生保存文件协议 | ✅ | 测试页 `getCapabilities`（含 `fileSave`）→ `fileSaveBegin/Chunk/Commit` 全部成功；`/sdcard/Download/Hailuo/hailuo-bridge-test.txt` 写入 54 字节且内容一致；系统 Toast「已保存到 下载/Hailuo/…」 |
+| TOTP 真实账号自动填充 | ⏳ 未测 | 测试账号未开启 2FA；逻辑沿用原 TOTP 第二步（自动提交收到 `TOTP_REQUIRED` 后页面显示验证码输入，密码保留在内存中供二次提交）|
+| 设置页真实导出按钮 UI 点击 | ⏳ 未点 | W3 协议与 4 个入口的契约已测；建议真机或后续 UI 自动化补点一次 |
+| 设置页顶部 Tab | ℹ️ 非缺陷 | `SettingsCategoryNav` 移动端为 `overflow-x-auto` 横向滑动 chip，不是截断；可后续视体验优化 |
+| 桌面浏览器对照私信解密报错 | ⏳ 待做 | 测试节点历史私信/记录解密 `OperationError` 猜测为凭证重置后旧 DM 身份不匹配；需同账号桌面浏览器对照确认 |
+
+### 7.3 仍需后续处理
+
+- 真机补验：语音采音/通话音频路由、摄像头扫码、国产 ROM WebView。
+- TOTP 账号实测、设置页真实导出按钮点击回归、桌面浏览器对照历史私信解密 `OperationError`。
+- Phase 4：release 签名、R8（保留桥接相关规则）、GitHub Actions 构建与发布文档。
