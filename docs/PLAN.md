@@ -256,7 +256,9 @@
 
 ## 9. 工程结构与关键模块
 
-> 版本策略：用安装时 Android Studio 稳定版模板生成工程，锁定模板自带的 AGP / Gradle / Kotlin / Compose 版本并提交 Gradle Wrapper 与 version catalog；不手工猜版本。建议 `minSdk 26`（Android 8.0）、`targetSdk` 取模板当前最新稳定值；包名暂定 `com.hailuo.android`，待用户确认。
+> 版本策略：用安装时 Android Studio 稳定版模板生成工程，锁定模板自带的 AGP / Gradle / Kotlin / Compose 版本并提交 Gradle Wrapper 与 version catalog；不手工猜版本。建议 `minSdk 29`（Android 10，理由见 10.1）、`targetSdk` 取模板当前最新稳定值；包名暂定 `com.hailuo.android`，待用户确认。
+>
+> **包名（applicationId）说明**：包名是 Android 系统识别 App 的唯一技术标识（反写域名惯例），影响安装/覆盖升级、数据目录与未来的商店身份；用户看到的名称是 `app_name`「海螺」，与包名无关。`com.hailuo.android` 只是按“海螺 + Android”起的暂定值，`hailuo.com` 并非本项目自有域名；正式首次发布前建议改用项目或开发者可控的命名空间（自有域名反写如 `com.example.hailuo`，或开源项目常用的 GitHub 命名空间如 `io.github.<用户名>.hailuo`）。首次发布后再改 `applicationId`，系统会把它当成另一个 App，无法覆盖升级、旧数据无法沿用。
 
 ```
 hailuo-android/
@@ -313,6 +315,14 @@ hailuo-android/
 | Gradle | 未安装 | 使用 Android Studio 或生成 Gradle Wrapper，不依赖全局 gradle |
 | Node / npm | v20.19.5 / 10.8.2（已有） | 用于辅助脚本/校验，不影响 Android 构建 |
 | 测试节点 | 需准备 | 一个可访问的节点网页端地址（`*.pages.dev` 或自定义域）和测试站主账号 |
+
+### 10.1 最低 Android 版本建议：Android 10（minSdk 29）
+
+- **目标**：覆盖当前绝大多数在用安卓手机，同时保证 WebView 仍能收到安全更新（本 App 的整个界面依赖系统 WebView 渲染）。
+- **覆盖率**：Google Android Studio 活跃设备分发数据（2026-10，经 heise 汇总）：Android 10 及以上约 **94%**（其中 Android 11 及以上约 88.2%、Android 10 约 5.7%），Android 9 及以下约 **6%**（其中 Android 9 约 3.1%、Android 8.x 约 2.0%、更老约 0.9%）。StatCounter 网页流量口径下新版本占比更高。
+- **关键约束**：Chrome / Android System WebView 从 Chrome 139（2025-08）起最低要求 Android 10；Android 8/9 的 WebView 停留在 Chrome 138，不再获得新功能与安全更新。把一个纯 WebView 应用放到停止安全更新的 WebView 上不划算。
+- **结论**：默认 `minSdk 29`（Android 10 及以上）。如确需覆盖 Android 8/9（额外约 6% 极旧设备），可降到 `minSdk 26` 并在首次启动检测 WebView 版本、对过旧 WebView 给出提示；但需接受这些设备无安全更新，默认不推荐。
+- **例外**：纯血鸿蒙 HarmonyOS NEXT 不再兼容 Android APK，不在本 Android App 覆盖范围内（HarmonyOS 4 及更早的华为设备如基于 Android 10+ 则可正常覆盖）。
 
 ### 安装与验收命令（装完工具链后执行）
 
@@ -480,7 +490,7 @@ adb devices
 | 登录态存 `sessionStorage`，杀进程后丢登录 | 高 | 中 | Phase 2 安全存储 + 网页桥接；24h TTL 内免密；更长会话另立项 |
 | Blob 下载在 WebView 中失效（导出/备份/附件） | 高 | 中 | W3 统一保存助手 + 原生保存/分享；Phase 0 先确认失败点 |
 | WebRTC 语音通话/麦克风、扫码在部分 WebView 不兼容 | 中 | 高 | Phase 0 用真机优先验证；不通过则该入口降级提示用浏览器，不阻断其它功能上线 |
-| 国产 ROM/旧 WebView 版本碎片化 | 中 | 中 | `minSdk 26`；检测 WebView 版本与特性；至少 2 台真机；Phase 0 记录最低可用版本 |
+| 国产 ROM/旧 WebView 版本碎片化 | 中 | 中 | `minSdk 29`（Android 10，覆盖约 94% 活跃设备）；检测 WebView 版本与特性；至少 2 台真机；Phase 0 记录最低可用版本 |
 | 手机端网页布局/键盘/灯箱返回问题 | 中 | 中 | Phase 3 真机逐页清单回归；W4 最小修复并走 web 契约测试 |
 | 旧节点网页端没有 App 桥接 | 中 | 中 | 桥接能力探测 + 降级到页面登录；文档说明 App 自动填充依赖较新网页端 |
 | 桥接暴露面被恶意页面利用 | 低 | 高 | WebMessageListener + origin allowlist + 最小能力 + 无任意文件/URL/Intent 接口；安全自查 |
@@ -497,7 +507,7 @@ adb devices
 |---|---|---|---|
 | 1 | 项目名 / 包名 / 显示名 | `hailuo-android` / `com.hailuo.android` / 「海螺」 | 包名首次发布后不可改，需确认 |
 | 2 | 是否只做 Android | 是，首版只做 Android | 若同时要 iOS，需重新评估 Capacitor/原生 Swift，工期变化 |
-| 3 | 最低 Android 版本 | Android 8.0（minSdk 26） | 更低版本增加 WebView 兼容风险；更高覆盖少 |
+| 3 | 最低 Android 版本 | Android 10（minSdk 29），覆盖约 94% 活跃设备 | 更低版本（Android 8/9）WebView 已停止安全更新且 UI 适配风险高；再高（Android 11+）会放弃约 6% 设备 |
 | 4 | 是否允许改 `hailuo-node-cf/web` 做 W1–W3 | 允许（少量、向后兼容改动） | 不允许则自动填充/持久登录/Blob 下载只能降级或体验受损 |
 | 5 | 登录态保持时长 | 24h 内有效（不存密码）；更长需另立项 | 影响是否需要 Worker A 会话续期设计 |
 | 6 | 后台推送是否首版必须 | 否，放 Phase 5 | 若必须，工期与后端/隐私设计显著增加 |
@@ -519,6 +529,7 @@ adb devices
 - `hailuo-node-cf/web/src/pages/` 页面清单：`index`、`composer`、`profile`、`follows`、`friends`、`groups`、`messages`、`notifications`、`bookmarks`、`notes`、`register`、`certify`、`settings`、`terms`。
 - `hailuo-node-cf/web/AGENTS.md`：写层经 Pages Functions / Owner Gateway 同源代理到 Worker A，浏览器不直连 Worker A；公开读走 Worker B；密码 PBKDF2 在浏览器端。
 - 本机环境探测（2026-12-24）：`java`、`gradle`、`adb` 不存在；`ANDROID_HOME`、`ANDROID_SDK_ROOT` 为空；Node v20.19.5 / npm 10.8.2。
+- Android 版本份额（2026-10 Android Studio 活跃设备，heise 汇总）与 Chrome/WebView 支持底线（Chrome 139 起要求 Android 10+，Chrome 138 为 Android 8/9 最后版本，2025-08 公告）：用于支撑 10.1 的 `minSdk 29` 建议。
 
 ---
 
@@ -527,3 +538,4 @@ adb devices
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | v1.0 | 2026-12-24 | 首版规划：可行性结论、路线选型、架构、专项设计、网页端配合清单、安全红线、工程结构、环境、五阶段计划与估算、验收清单、风险、待拍板项 |
+| v1.1 | 2026-12-24 | 补充包名（applicationId）含义与命名建议；最低版本建议由 Android 8.0（minSdk 26）改为 Android 10（minSdk 29），并写入版本份额与 WebView 支持依据（§10.1） |
