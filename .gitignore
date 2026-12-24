@@ -1,5 +1,6 @@
 # Android / Gradle / IDE
 .gradle/
+.kotlin/
 build/
 app/build/
 local.properties
@@ -14,6 +15,10 @@ captures/
 *.keystore
 keystore.properties
 *.aab
+
+# 本地构建日志与测试截图（不入库）
+*.log
+screenshots/
 
 # 本机环境
 .env
