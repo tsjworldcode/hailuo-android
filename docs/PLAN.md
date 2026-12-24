@@ -4,7 +4,7 @@
 |---|---|
 | 文档版本 | v1.0 |
 | 日期 | 2026-12-24 |
-| 状态 | 规划稿（待拍板后进入 Phase 0） |
+| 状态 | 规划稿 v1.2（包名、最低版本已定；测试先用 Android 模拟器，Phase 0 待开工） |
 | 目标平台 | Android（首版只做 Android） |
 | 关联仓库 | 本仓库 `E:\project\hailuo-android`（新建）；网页端 `E:\project\hailuo-node-cf\web`（只做少量适配） |
 | 不修改 | Worker A / Worker B 的运行时代码与接口契约（首版） |
@@ -256,9 +256,9 @@
 
 ## 9. 工程结构与关键模块
 
-> 版本策略：用安装时 Android Studio 稳定版模板生成工程，锁定模板自带的 AGP / Gradle / Kotlin / Compose 版本并提交 Gradle Wrapper 与 version catalog；不手工猜版本。建议 `minSdk 29`（Android 10，理由见 10.1）、`targetSdk` 取模板当前最新稳定值；包名暂定 `com.hailuo.android`，待用户确认。
+> 版本策略：用安装时 Android Studio 稳定版模板生成工程，锁定模板自带的 AGP / Gradle / Kotlin / Compose 版本并提交 Gradle Wrapper 与 version catalog；不手工猜版本。`minSdk 29`（Android 10，已定，理由见 10.1）、`targetSdk` 取模板当前最新稳定值；**包名（applicationId）已定为 `io.github.tsjworldcode.hailuome`**，应用显示名「海螺」。
 >
-> **包名（applicationId）说明**：包名是 Android 系统识别 App 的唯一技术标识（反写域名惯例），影响安装/覆盖升级、数据目录与未来的商店身份；用户看到的名称是 `app_name`「海螺」，与包名无关。`com.hailuo.android` 只是按“海螺 + Android”起的暂定值，`hailuo.com` 并非本项目自有域名；正式首次发布前建议改用项目或开发者可控的命名空间（自有域名反写如 `com.example.hailuo`，或开源项目常用的 GitHub 命名空间如 `io.github.<用户名>.hailuo`）。首次发布后再改 `applicationId`，系统会把它当成另一个 App，无法覆盖升级、旧数据无法沿用。
+> **包名（applicationId）说明**：包名是 Android 系统识别 App 的唯一技术标识（惯例为反写域名），影响安装/覆盖升级、数据目录与未来的商店身份；用户看到的名称是 `app_name`「海螺」，与包名无关。本项目没有自有域名，采用**基于 GitHub 账号的命名空间** `io.github.tsjworldcode.hailuome`：`tsjworldcode` 是项目实际控制的 GitHub 身份，`io.github.<用户名>.*` 是开源 Java/Android 项目常用写法，归属清晰且无需买域名。候选 `com.hailuome-node.android` **不合法**（Android 包名每一段必须是合法标识符，不能含连字符 `-`）；去掉连字符的 `com.hailuome.node.android` 虽合法，但不代表自有域名，故不采用。首次发布后再改 `applicationId`，系统会把它当成另一个 App，无法覆盖升级、旧数据无法沿用；因此本次已锁定。
 
 ```
 hailuo-android/
@@ -275,7 +275,7 @@ hailuo-android/
    ├─ build.gradle.kts
    └─ src/main/
       ├─ AndroidManifest.xml
-      ├─ java/com/hailuo/android/
+      ├─ java/io/github/tsjworldcode/hailuome/
       │  ├─ MainActivity.kt
       │  ├─ HailuoApp.kt
       │  ├─ ui/setup/NodeSetupScreen.kt / NodeSetupViewModel.kt
@@ -314,15 +314,34 @@ hailuo-android/
 | `adb` / 模拟器 | 未安装 | 安装 Platform Tools；创建 AVD 或使用真机 USB 调试 |
 | Gradle | 未安装 | 使用 Android Studio 或生成 Gradle Wrapper，不依赖全局 gradle |
 | Node / npm | v20.19.5 / 10.8.2（已有） | 用于辅助脚本/校验，不影响 Android 构建 |
-| 测试节点 | 需准备 | 一个可访问的节点网页端地址（`*.pages.dev` 或自定义域）和测试站主账号 |
+| 本机硬件 | Windows 11 Pro；i7-12700K 20 线程；31.7 GB 内存；C 盘剩余约 65 GB；已检测到 `HypervisorPresent=True` | 满足 Android Studio + 模拟器运行条件；Phase 0 确认并开启 Windows Hypervisor Platform（WHPX） |
+| 测试节点 | ✅ 已提供：`https://hailuo-web-5da477-67d8947e7678d16c63786f498d09.pages.dev`（2026-12-24 本机访问 HTTP 200，含海螺页面标记） | 还需要测试站主账号（用户名/密码；建议专用测试账号，勿用生产主账号） |
+| 真机 | 暂无 | Phase 0–3 先用 Android Studio 模拟器完成软件测试；发布前建议补至少 1 台真机做最终验收 |
 
-### 10.1 最低 Android 版本建议：Android 10（minSdk 29）
+### 10.1 最低 Android 版本（已定）：Android 10（minSdk 29）
 
 - **目标**：覆盖当前绝大多数在用安卓手机，同时保证 WebView 仍能收到安全更新（本 App 的整个界面依赖系统 WebView 渲染）。
 - **覆盖率**：Google Android Studio 活跃设备分发数据（2026-10，经 heise 汇总）：Android 10 及以上约 **94%**（其中 Android 11 及以上约 88.2%、Android 10 约 5.7%），Android 9 及以下约 **6%**（其中 Android 9 约 3.1%、Android 8.x 约 2.0%、更老约 0.9%）。StatCounter 网页流量口径下新版本占比更高。
 - **关键约束**：Chrome / Android System WebView 从 Chrome 139（2025-08）起最低要求 Android 10；Android 8/9 的 WebView 停留在 Chrome 138，不再获得新功能与安全更新。把一个纯 WebView 应用放到停止安全更新的 WebView 上不划算。
-- **结论**：默认 `minSdk 29`（Android 10 及以上）。如确需覆盖 Android 8/9（额外约 6% 极旧设备），可降到 `minSdk 26` 并在首次启动检测 WebView 版本、对过旧 WebView 给出提示；但需接受这些设备无安全更新，默认不推荐。
+- **结论（已确认采用）**：`minSdk 29`（Android 10 及以上）。如确需覆盖 Android 8/9（额外约 6% 极旧设备），可降到 `minSdk 26` 并在首次启动检测 WebView 版本、对过旧 WebView 给出提示；但需接受这些设备无安全更新，默认不推荐。
 - **例外**：纯血鸿蒙 HarmonyOS NEXT 不再兼容 Android APK，不在本 Android App 覆盖范围内（HarmonyOS 4 及更早的华为设备如基于 Android 10+ 则可正常覆盖）。
+
+### 10.2 无真机时的软件测试方案（Android 模拟器优先）
+
+- **结论**：没有真机也可以开工和完成主体验证。用 Android Studio 自带的 Android Emulator（AVD）即可模拟完整 Android 系统与系统 WebView。
+- **模拟器镜像**：
+  - 必测下限：Android 10（API 29）——验证 minSdk 边界。
+  - 主流测试：Android 15/16（API 35/36，按当时可用镜像）——验证当前大多数新机行为。
+  - 镜像选带 Google APIs / Google Play 的系统镜像（WebView 可独立更新，更接近真实手机）。
+- **模拟器可覆盖**：App 安装/启动、节点网址输入与校验、网页登录、自动填充（Phase 2 后）、页面渲染与路由、发帖（文字/图片/视频上传；用 `adb push` 或拖拽把素材放进模拟器相册）、文件选择、Blob 保存/分享（SAF 系统面板）、权限弹窗（虚拟摄像头/麦克风）、返回键/手势、深色模式、键盘与安全区、外链跳 Custom Tabs、杀进程重开保持登录（`adb shell am force-stop`）、弱网/断网、多窗口、清缓存；多账号/私信互动可同时开两个模拟器（本机 32GB 内存足够），或一个模拟器 + 桌面浏览器。
+- **模拟器覆盖弱、需要真机补验的项**：
+  - 语音通话真实音频质量、回声/降噪、蓝牙/听筒切换（模拟器只能验证流程与权限，不验证真实声学与网络）。
+  - 扫码（`@zxing/browser` 摄像头实时识别；模拟器虚拟相机不方便呈现指定二维码，可先用“从图片识别”路径验证逻辑，实时扫码待真机）。
+  - 国产 ROM（小米/华为/OPPO/vivo 等）上的厂商 WebView 差异、后台杀进程策略、性能/发热/耗电。
+  - 系统相机/相册 App 的具体交互差异。
+- **不阻塞开工**：Phase 0–3 用模拟器 + 桌面浏览器辅助完成；Phase 4 发布前若能拿到一台真机，用第 12 节清单做一次最终真机冒烟（可后补）。
+- **模拟器运行前提**：需要开启硬件虚拟化加速（Windows Hypervisor Platform / WHPX）；本机已检测到 Hypervisor 存在，Phase 0 安装 SDK 时确认并开启，若企业策略/BIOS 限制则改用真机或云端真机。
+- **测试素材**：准备测试站主账号；测试图片 2–3 张、≤25MB/60s 的 MP4 短视频；两个测试账号用于私信/群聊；可清空的测试节点（或测试完成后清理测试帖）。
 
 ### 安装与验收命令（装完工具链后执行）
 
@@ -334,7 +353,7 @@ adb devices
 .\gradlew.bat :app:testDebugUnitTest
 ```
 
-- 真机：至少 1 台物理 Android 手机（建议再补 1 台国产 ROM 中端机），开启开发者模式 + USB 调试；记录 Android 版本与 Android System WebView 版本。
+- 真机（发布前建议补）：至少 1 台物理 Android 手机（条件允许再补 1 台国产 ROM 中端机），开启开发者模式 + USB 调试；记录 Android 版本与 Android System WebView 版本。没有真机时按 10.2 用模拟器先测。
 - 测试账号：不要用生产主账号；测试节点最好可随时重部署，测试数据可清。
 - 签名：Phase 4 生成 upload/release keystore，由用户保管，不入库；本机与 CI 通过环境变量/CI Secrets 注入。
 
@@ -490,7 +509,7 @@ adb devices
 | 登录态存 `sessionStorage`，杀进程后丢登录 | 高 | 中 | Phase 2 安全存储 + 网页桥接；24h TTL 内免密；更长会话另立项 |
 | Blob 下载在 WebView 中失效（导出/备份/附件） | 高 | 中 | W3 统一保存助手 + 原生保存/分享；Phase 0 先确认失败点 |
 | WebRTC 语音通话/麦克风、扫码在部分 WebView 不兼容 | 中 | 高 | Phase 0 用真机优先验证；不通过则该入口降级提示用浏览器，不阻断其它功能上线 |
-| 国产 ROM/旧 WebView 版本碎片化 | 中 | 中 | `minSdk 29`（Android 10，覆盖约 94% 活跃设备）；检测 WebView 版本与特性；至少 2 台真机；Phase 0 记录最低可用版本 |
+| 国产 ROM/旧 WebView 版本碎片化 | 中 | 中 | `minSdk 29`（Android 10，覆盖约 94% 活跃设备）；检测 WebView 版本与特性；Phase 0–3 用多版本模拟器，发布前条件允许时补真机；Phase 0 记录最低可用版本 |
 | 手机端网页布局/键盘/灯箱返回问题 | 中 | 中 | Phase 3 真机逐页清单回归；W4 最小修复并走 web 契约测试 |
 | 旧节点网页端没有 App 桥接 | 中 | 中 | 桥接能力探测 + 降级到页面登录；文档说明 App 自动填充依赖较新网页端 |
 | 桥接暴露面被恶意页面利用 | 低 | 高 | WebMessageListener + origin allowlist + 最小能力 + 无任意文件/URL/Intent 接口；安全自查 |
@@ -501,19 +520,19 @@ adb devices
 
 ---
 
-## 14. 需要用户确认的决策
+## 14. 决策记录（已确认 + 待确认）
 
-| # | 决策 | 建议默认 | 影响 |
+| # | 决策 | 当前决定 | 状态 |
 |---|---|---|---|
-| 1 | 项目名 / 包名 / 显示名 | `hailuo-android` / `com.hailuo.android` / 「海螺」 | 包名首次发布后不可改，需确认 |
-| 2 | 是否只做 Android | 是，首版只做 Android | 若同时要 iOS，需重新评估 Capacitor/原生 Swift，工期变化 |
-| 3 | 最低 Android 版本 | Android 10（minSdk 29），覆盖约 94% 活跃设备 | 更低版本（Android 8/9）WebView 已停止安全更新且 UI 适配风险高；再高（Android 11+）会放弃约 6% 设备 |
-| 4 | 是否允许改 `hailuo-node-cf/web` 做 W1–W3 | 允许（少量、向后兼容改动） | 不允许则自动填充/持久登录/Blob 下载只能降级或体验受损 |
-| 5 | 登录态保持时长 | 24h 内有效（不存密码）；更长需另立项 | 影响是否需要 Worker A 会话续期设计 |
-| 6 | 后台推送是否首版必须 | 否，放 Phase 5 | 若必须，工期与后端/隐私设计显著增加 |
-| 7 | 分发方式 | GitHub Release APK 直装 | 是否上架应用商店另评估 |
-| 8 | 首屏是否必须“三输入自动登录” | 是（Phase 2 完成；Phase 1 先出网页登录内测包） | 三输入依赖网页端 W1 适配 |
-| 9 | 测试节点与真机 | 用户提供一个测试节点地址 + 站主测试账号 + 至少 1 台真机 | Phase 0 起就需要 |
+| 1 | 项目名 / 包名 / 显示名 | `hailuo-android` / `io.github.tsjworldcode.hailuome` / 「海螺」；`com.hailuome-node.android` 含连字符不合法，不采用 | ✅ 已定（采用推荐） |
+| 2 | 是否只做 Android | 首版只做 Android | 待确认（按默认执行） |
+| 3 | 最低 Android 版本 | Android 10（minSdk 29），覆盖约 94% 活跃设备 | ✅ 已定 |
+| 4 | 是否允许改 `hailuo-node-cf/web` 做 W1–W3 | 允许（少量、向后兼容改动）；不允许则自动填充/持久登录/Blob 下载只能降级 | 待确认 |
+| 5 | 登录态保持时长 | 24h 内有效（不存密码）；更长需另立项 | 待确认（按默认执行） |
+| 6 | 后台推送是否首版必须 | 否，放 Phase 5 | 待确认（按默认执行） |
+| 7 | 分发方式 | GitHub Release APK 直装 | 待确认（按默认执行） |
+| 8 | 首屏是否必须“三输入自动登录” | 是（Phase 2 完成；Phase 1 先出网页登录内测包） | 待确认（按默认执行） |
+| 9 | 测试节点与真机 | 测试节点已提供 `https://hailuo-web-5da477-67d8947e7678d16c63786f498d09.pages.dev`（可达）；暂无真机，Phase 0–3 用 Android 模拟器，发布前条件允许再补真机 | ✅ 节点已提供；测试用模拟器已定；仍需测试站主账号 |
 
 ---
 
@@ -528,8 +547,9 @@ adb devices
 - `hailuo-node-cf/web/src/components/`：文件选择 `accept="image/*"`（发帖、私信、群聊、头像、扫码选图）；`QrScannerPanel` 使用 `@zxing/browser`；消息/群聊含语音与通话能力。
 - `hailuo-node-cf/web/src/pages/` 页面清单：`index`、`composer`、`profile`、`follows`、`friends`、`groups`、`messages`、`notifications`、`bookmarks`、`notes`、`register`、`certify`、`settings`、`terms`。
 - `hailuo-node-cf/web/AGENTS.md`：写层经 Pages Functions / Owner Gateway 同源代理到 Worker A，浏览器不直连 Worker A；公开读走 Worker B；密码 PBKDF2 在浏览器端。
-- 本机环境探测（2026-12-24）：`java`、`gradle`、`adb` 不存在；`ANDROID_HOME`、`ANDROID_SDK_ROOT` 为空；Node v20.19.5 / npm 10.8.2。
-- Android 版本份额（2026-10 Android Studio 活跃设备，heise 汇总）与 Chrome/WebView 支持底线（Chrome 139 起要求 Android 10+，Chrome 138 为 Android 8/9 最后版本，2025-08 公告）：用于支撑 10.1 的 `minSdk 29` 建议。
+- 本机环境探测（2026-12-24）：`java`、`gradle`、`adb` 不存在；`ANDROID_HOME`、`ANDROID_SDK_ROOT` 为空；`Android Studio` 未安装；Node v20.19.5 / npm 10.8.2；Windows 11 Pro、i7-12700K（20 线程）、31.7 GB 内存、C 盘剩余约 65 GB、`HypervisorPresent=True`；`dl.google.com` 与 `services.gradle.org` 可达（HTTP 200）。
+- 测试节点探测（2026-12-24）：`https://hailuo-web-5da477-67d8947e7678d16c63786f498d09.pages.dev/` 返回 HTTP 200（HTML，含海螺页面标记）。
+- Android 版本份额（2026-10 Android Studio 活跃设备，heise 汇总）与 Chrome/WebView 支持底线（Chrome 139 起要求 Android 10+，Chrome 138 为 Android 8/9 最后版本，2025-08 公告）：用于支撑 10.1 的 `minSdk 29` 决定。
 
 ---
 
@@ -539,3 +559,4 @@ adb devices
 |---|---|---|
 | v1.0 | 2026-12-24 | 首版规划：可行性结论、路线选型、架构、专项设计、网页端配合清单、安全红线、工程结构、环境、五阶段计划与估算、验收清单、风险、待拍板项 |
 | v1.1 | 2026-12-24 | 补充包名（applicationId）含义与命名建议；最低版本建议由 Android 8.0（minSdk 26）改为 Android 10（minSdk 29），并写入版本份额与 WebView 支持依据（§10.1） |
+| v1.2 | 2026-12-24 | 锁定包名 `io.github.tsjworldcode.hailuome`（说明 `com.hailuome-node.android` 连字符不合法）；确认 minSdk 29；登记测试节点并验证可达；新增 §10.2 无真机时的模拟器软件测试方案；本机硬件/虚拟化探测结果入档 |

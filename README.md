@@ -2,7 +2,9 @@
 
 面向 Android 的海螺节点客户端：一个通用 App，打开后输入自己的海螺节点网页地址、站主用户名和密码即可登录；登录后由 Android 系统 WebView 加载该节点的网页端，界面与后续操作与网页端保持一致。
 
-- **当前阶段**：规划阶段（仅落地计划文档，尚未创建 Android 工程）
+- **包名（applicationId）**：`io.github.tsjworldcode.hailuome`（已定；显示名「海螺」）
+- **最低 Android 版本**：Android 10（`minSdk 29`，覆盖约 94% 活跃设备）
+- **当前阶段**：规划阶段（仅落地计划文档，尚未创建 Android 工程）；包名、最低版本已定，测试先用 Android 模拟器
 - **推荐路线**：Kotlin + Jetpack Compose 原生外壳 + Android System WebView 加载节点网页端
 - **完整落地计划**：[docs/PLAN.md](docs/PLAN.md)
 - **与现有仓库的关系**：不修改 Worker A / Worker B；网页端（`hailuo-node-cf/web`）只做少量向后兼容的 App 适配（自动填充、Blob 下载、登录态桥接），普通浏览器行为不变
