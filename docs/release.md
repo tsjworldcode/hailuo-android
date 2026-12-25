@@ -23,6 +23,7 @@
 | v1.0.1 变更 | 真机反馈修复：App 图标改为网页端同款海螺图标；新增原生品牌登录加载页（`NodeLoadingOverlay`）；网页端窄屏恢复顶部 NavBar + 底部 MobileBottomNav，时间线全宽 |
 | Actions 实跑（v1.0.1） | 工作流运行成功（run `51740885531`）；Release：<https://github.com/tsjworldcode/hailuo-android/releases/tag/v1.0.1>；附件 `hailuo-android-v1.0.1.apk`（2,477,224 字节，SHA-256 `ff4902ff137f1bef9c1ae8eadb118a3b19eeb1ef401cd6e1a4f7cead54faef4b`）、`.sha256`、`mapping-v1.0.1.txt`；下载后 `apksigner` 验证通过，证书 SHA-256 与本机一致 |
 | Actions 实跑（v1.0.2） | 工作流运行成功（run `51747276033`）；Release：<https://github.com/tsjworldcode/hailuo-android/releases/tag/v1.0.2>；附件 `hailuo-android-v1.0.2.apk`（2,477,224 字节，SHA-256 `a5a47e2cf2d298f4cf2a5abf5c619202fde15cbdc32e17870f56b0cbf40ca2cc`）、`.sha256`、`mapping-v1.0.2.txt` |
+| Actions 实跑（v1.0.3） | 工作流运行成功（run `51751730328`）；Release：<https://github.com/tsjworldcode/hailuo-android/releases/tag/v1.0.3>；附件 `hailuo-android-v1.0.3.apk`（2,460,840 字节，SHA-256 `e14e1b49fc6d85e5829e901c0dd2b3f01a2158ac0587250895445a8ce7c15ec6`）、`.sha256`、`mapping-v1.0.3.txt` |
 
 > APK 的 SHA-256 每次重新构建都会变化（取决于构建环境/时间戳等）；GitHub Actions 发布时会重新生成 `.sha256` 文件，以 Release 附件里的 `.sha256` 为准。
 
