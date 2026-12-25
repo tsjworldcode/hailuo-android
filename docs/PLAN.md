@@ -4,7 +4,7 @@
 |---|---|
 | 文档版本 | v1.0 |
 | 日期 | 2026-12-24 |
-| 状态 | 基本完成（v1.8 / App v1.0.1）：Phase 0–4 已完成（签名 release APK + R8 构建与模拟器回归通过；网页桥接 W1/W2/W3 已部署；测试节点私信身份已对齐并验证双向加密私信收发；真机反馈三项修复：网站同款图标、原生品牌登录加载页、窄屏顶部+底部导航）；剩余真机补验语音/扫码与 TOTP 真实账号回归 |
+| 状态 | 基本完成（v1.9 / App v1.0.2）：Phase 0–4 已完成（签名 release APK + R8 构建与模拟器回归通过；网页桥接 W1/W2/W3 已部署；测试节点私信身份已对齐并验证双向加密私信收发；真机反馈修复：网站同款图标、原生品牌登录加载页、窄屏顶部+底部导航、原生首屏界面重做与退出按钮、自动登录期间不再闪出网页登录页）；剩余真机补验语音/扫码与 TOTP 真实账号回归 |
 | 目标平台 | Android（首版只做 Android） |
 | 关联仓库 | 本仓库 `E:\project\hailuo-android`（新建）；网页端 `E:\project\hailuo-node-cf\web`（只做少量适配） |
 | 不修改 | Worker A / Worker B 的运行时代码与接口契约（首版） |
@@ -578,3 +578,4 @@ adb devices
 | v1.6 | 2026-12-25 | Phase 4 完成：release 签名密钥（仓库外）、R8 + 资源压缩与桥接保留规则、`1.0.0 (1)` 签名包与 `apksigner` 验证、R8 下模拟器自动登录/冷启动恢复/设置页真实导出通过；GitHub Actions 工作流与 `docs/release.md`、`docs/PRIVACY.md`；桌面 Chrome 对照确认历史私信解密报错为测试节点旧 DM 身份问题，非 App 问题 |
 | v1.7 | 2026-12-25 | 测试节点私信身份对齐与加密收发回归：本地 `5da477` 与对端 `04c0c5` 重新生成并备份私信身份（`dm_pubkey` 轮换且服务端包装公钥/资料公钥一致）；两个独立浏览器会话双向发送新消息均以明文收发成功，无 legacy/入站解密警告，列表预览恢复正常；历史旧身份消息按 E2EE 设计不可恢复 |
 | v1.8 | 2026-12-25 | 真机反馈修复（App v1.0.1 / `2`）：① App 图标改为与网页端 `/icon-512.svg` 同源的蓝紫渐变圆底 + 白色海螺螺旋；② 新增 `NodeLoadingOverlay`，WebView 绘制出可见登录页/导航前展示品牌加载页（图标、阶段文案、进度、时间线骨架），消除登录白板；③ 网页端窄屏隐藏 LeftNav，恢复顶部 NavBar + 底部 MobileBottomNav（8 个 Tab 流式布局），时间线全宽；已部署测试节点 Pages `1.1.26122514.13` 并在 360×760 Playwright 与 Android 16 模拟器 release 包实测 |
+| v1.9 | 2026-12-25 | 二次真机反馈修复（App v1.0.2 / `3`）：① 网页端 `SiteAuthGate` 暴露 `data-hailuo-auth-phase` / `data-hailuo-login-pending`，bootstrap 期间统一报告 `checking`，修复 SSR 初始 `authed` 导致 App 加载页提前揭开网页登录页的问题；② `WebScreen` 自动登录流程保持 `NodeLoadingOverlay` 直至 `authed`（仅错误/TOTP 才揭示网页登录页并显示左上角原生退出胶囊），旧节点 10s 回退兼容；③ 重做 `NodeSetupScreen`（品牌图标、卡片式输入、主按钮、顶部退出）并在加载页/自动登录网页页补齐退出入口；测试节点 Pages `1.1.26122515.33`，模拟器 release/debug 实测通过 |

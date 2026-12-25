@@ -19,6 +19,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +39,7 @@ import io.github.tsjworldcode.hailuome.R
 fun NodeLoadingOverlay(
     progress: Int,
     loggingIn: Boolean,
+    onExit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -113,6 +115,14 @@ fun NodeLoadingOverlay(
                     .align(Alignment.BottomCenter)
                     .padding(horizontal = 24.dp, vertical = 18.dp),
             )
+            TextButton(
+                onClick = onExit,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 4.dp, end = 4.dp),
+            ) {
+                Text("退出")
+            }
         }
     }
 }

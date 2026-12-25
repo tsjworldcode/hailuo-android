@@ -2,18 +2,19 @@
 
 本文覆盖 release 签名、R8 混淆、构建校验、GitHub Actions 出包与发布检查清单。密钥与密码**绝不入库**。
 
-## 1. 当前发布信息（v1.0.1）
+## 1. 当前发布信息（v1.0.2）
 
 | 项 | 值 |
 |---|---|
 | 包名 / 显示名 | `io.github.tsjworldcode.hailuome` / 海螺 |
-| versionName / versionCode | `1.0.1` / `2` |
+| versionName / versionCode | `1.0.2` / `3` |
 | minSdk / targetSdk / compileSdk | 29（Android 10）/ 36 / 36 |
 | 签名方案 | APK Signature Scheme v2（RSA 4096，SHA256withRSA，有效期 10000 天） |
 | 签名证书 DN | `CN=Hailuo, OU=Hailuo, O=Hailuo, C=CN`（无个人身份信息） |
 | 签名证书 SHA-256 | `c8873bf01d21214b99e6e9b2525839ee889a384a4b95d76d14b1299e6aab88cf` |
 | 本机构建产物 | `app/build/outputs/apk/release/app-release.apk`（2,477,224 字节，约 2.36 MB） |
-| 本机构建 APK SHA-256 | `456166daafee3e4db10913c59238a529c9a19a95a7749967cc32a8094209ad73`（v1.0.1 本机快照；GitHub Actions 重建会变化） |
+| 本机构建 APK SHA-256 | `cf44ad1876ced562967e6e3fe520ec9f83ccebee2328bc6cbfabde7d79ba7f93`（v1.0.2 本机快照；GitHub Actions 重建会变化） |
+| v1.0.2 变更 | 二次真机反馈修复：自动登录期间保持品牌加载页直至进入首页，不再闪出网页登录页；原生首屏重做；首屏/加载页/网页登录兜底页均补退出入口 |
 | R8 映射 | `app/build/outputs/mapping/release/mapping.txt`（每次发布随包归档，用于崩溃还原） |
 | 远程仓库 | 私有仓库 `https://github.com/tsjworldcode/hailuo-android`（验证通过后再公开） |
 | Actions 实跑（v1.0.0） | 工作流运行成功（run `51705330873`）；Release：<https://github.com/tsjworldcode/hailuo-android/releases/tag/v1.0.0> |

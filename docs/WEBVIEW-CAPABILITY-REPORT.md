@@ -169,3 +169,21 @@ adb.exe shell am start -n io.github.tsjworldcode.hailuome/.MainActivity
    - `MobileBottomNav.astro` 改为 body flex 子项流式布局（`shrink-0`，不再 fixed 覆盖内容），并移除底部重复退出按钮；`Messages.tsx` / `GroupsChat.tsx` 根容器改 `h-full` 适配上下栏高度。
    - 部署测试节点 Pages `1.1.26122514.13`；Playwright 360×760 实测：左侧栏 `display:none`、主栏宽度 360/360、顶栏 57px、底栏 56px；消息页聊天输入框位于底栏上方未被遮挡；Android 模拟器 release 包登录后首页时间线占满屏宽并显示底部导航。
    - 验证：`npm run typecheck --workspace=web` 0 error、`npm run build --workspace=web` 成功；更新时间线/布局相关契约测试通过；Android `:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:assembleRelease` 成功。
+
+## 10. 二次真机反馈修复（App v1.0.2，2026-12-25）
+
+用户反馈：原生首屏已输入用户名密码后仍进入网页登录页「登录中…」、该页与原生首屏都没有退出按钮、原生首屏观感不佳。
+
+1. **为什么还会看到网页登录页（根因与修复）**
+   - `SiteAuthGate` 原先在 SSR/首帧临时返回 `authed`（等待客户端 bootstrap 复验），且 App 首次探测在 hydration 前走旧节点兜底；导致 `WebScreen` 提前把 `pageReady=true` 揭开网页登录表单（此时 web 正在 PBKDF2 自动提交，显示「登录中…」）。
+   - 网页端新增 `data-hailuo-auth-phase` / `data-hailuo-login-pending` / `data-hailuo-login-step` / `data-hailuo-login-error` 状态标记；`authBootstrapping` 在异步复验期间统一对外报告 `checking`，只有真正 `authed` 才报告 `authed`。
+   - `WebScreen.kt` 自动登录流程改为：加载页保持到 `authed`；只有登录失败显示错误或进入 TOTP 步需要人工操作时才揭示网页登录页；旧节点（无状态标记）保留 10s 回退兼容。模拟器实测：点击登录后 1.5s / 7s / 14s 持续显示原生品牌加载页，约 30s 直接进入首页，全程不闪网页登录页。
+2. **退出入口补齐**
+   - 原生首屏 `NodeSetupScreen` 顶栏右侧新增「退出」按钮（`Activity.finish()` 关闭 App）。
+   - `NodeLoadingOverlay` 右上角新增「退出」按钮，加载中可返回原生首屏。
+   - 自动登录失败/TOTP 进入网页登录页时，`WebScreen` 左上角显示原生「退出」胶囊（直到认证完成自动消失）；错误密码实测显示网页错误提示 + 左上角退出胶囊。
+3. **原生首屏重做**
+   - `NodeSetupScreen.kt` 重构为品牌图标 + 标题 + 卡片式圆角输入框 + 柔和「保持登录」区 + 圆角主按钮 + 最近使用卡片的布局；移除冗长说明，保留 HTTPS 提示与底部隐私小字；顶部保留退出按钮。
+   - 模拟器验收：首屏截图视觉正常；登录加载页、错误页退出入口均可见。
+
+> 开发过程中排查发现 `authProbeReady` 仍不足够：首次 `bootstrapSession({ silent: shellVisible })` 会因 SSR `authed` 走静默分支，故新增 `authBootstrapping` 并在 `finally` 复位，确保探测期间始终是 `checking`。

@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
 import android.net.http.SslError
+import android.os.SystemClock
 import android.webkit.PermissionRequest
 import android.webkit.SslErrorHandler
 import android.webkit.ValueCallback
@@ -33,6 +34,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
@@ -99,15 +101,42 @@ fun WebScreen(
     var loadError by remember { mutableStateOf<String?>(null) }
     var showRootMenu by remember { mutableStateOf(false) }
     val loginFlow = remember { initialLogin != null }
+    // 原生首屏自动登录流程：在真正进入已登录主页前不揭示网页登录页；仅登录失败/TOTP 需人工操作时揭示。
+    var authCompleted by remember { mutableStateOf(!loginFlow) }
 
-    fun pollForPaintedContent(view: WebView, token: Int) {
-        if (token != paintPollToken) return
-        view.evaluateJavascript(PAINT_PROBE_JS) { result ->
+    fun pollForAuthCompleted(view: WebView, token: Int) {
+        if (token != paintPollToken || authCompleted) return
+        view.evaluateJavascript(AUTH_PROBE_JS) { raw ->
             if (token != paintPollToken) return@evaluateJavascript
-            if (result == "\"1\"" || result == "1") {
-                pageReady = true
+            val state = raw?.trim()?.removeSurrounding("\"") ?: ""
+            if (state == "authed") {
+                authCompleted = true
             } else if (loadError == null && holder.webView === view) {
-                view.postDelayed({ pollForPaintedContent(view, token) }, 200)
+                view.postDelayed({ pollForAuthCompleted(view, token) }, 500)
+            }
+        }
+    }
+
+    fun pollForPaintedContent(view: WebView, token: Int, startedAtMs: Long) {
+        if (token != paintPollToken) return
+        view.evaluateJavascript(PAINT_PROBE_JS) { raw ->
+            if (token != paintPollToken) return@evaluateJavascript
+            val state = raw?.trim()?.removeSurrounding("\"") ?: ""
+            val elapsed = SystemClock.elapsedRealtime() - startedAtMs
+            val ready = when (state) {
+                "authed", "manual" -> true
+                // 自动登录刚提交前的极短空隙保持加载页，避免闪出网页登录表单
+                "login-idle" -> !loginFlow || elapsed >= 3500
+                // 旧节点没有 auth-phase 标记：给新页面 hydration 留足时间，避免在登录提交前揭开网页登录页
+                "legacy:1" -> !loginFlow || elapsed >= 10000
+                else -> false
+            }
+            if (ready) {
+                pageReady = true
+                if (state == "authed" && loginFlow) authCompleted = true
+                if (loginFlow && state != "authed") pollForAuthCompleted(view, token)
+            } else if (loadError == null && holder.webView === view) {
+                view.postDelayed({ pollForPaintedContent(view, token, startedAtMs) }, 200)
             }
         }
     }
@@ -169,7 +198,7 @@ fun WebScreen(
 
                         override fun onPageFinished(view: WebView, url: String?) {
                             loading = false
-                            pollForPaintedContent(view, paintPollToken)
+                            pollForPaintedContent(view, paintPollToken, SystemClock.elapsedRealtime())
                         }
 
                         override fun onReceivedError(
@@ -316,6 +345,7 @@ fun WebScreen(
             NodeLoadingOverlay(
                 progress = progress,
                 loggingIn = loginFlow,
+                onExit = onSwitchNode,
                 modifier = Modifier.fillMaxSize(),
             )
         } else if (loading) {
@@ -323,6 +353,23 @@ fun WebScreen(
                 progress = { if (progress in 0..100) progress / 100f else 0f },
                 modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
             )
+        }
+
+        // 自动登录失败/TOTP 页面需要人工操作时，给 WebView 登录页补一个原生退出入口。
+        if (loadError == null && pageReady && loginFlow && !authCompleted) {
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 12.dp, top = 12.dp),
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                tonalElevation = 2.dp,
+                shadowElevation = 2.dp,
+            ) {
+                TextButton(onClick = onSwitchNode) {
+                    Text("退出")
+                }
+            }
         }
     }
 
@@ -382,13 +429,36 @@ private fun openExternally(context: Context, uri: Uri) {
     }
 }
 
-/** 判断 WebView 是否已经绘制出可见内容（登录表单，或顶栏/侧栏导航）。 */
+/**
+ * 判断 WebView 的登录/首屏阶段：
+ * - 新版网页端由 SiteAuthGate 暴露 data-hailuo-auth-phase（authed/login/checking）；
+ * - 自动登录提交中（pending）或初始化（checking）保持原生加载页，直到进入主页或需要人工输入 TOTP/看到错误；
+ * - 旧节点无 data 标记时回退到 legacy:可见内容 判断。
+ */
 private const val PAINT_PROBE_JS = "(function(){try{" +
-    "var u=document.querySelector('#gate-username');if(u&&u.getClientRects().length>0)return '1';" +
+    "var d=document.documentElement.dataset||{};" +
+    "var visible='0';" +
+    "var u=document.querySelector('#gate-username');if(u&&u.getClientRects().length>0)visible='1';" +
     "var n=document.querySelector('nav[aria-label=\"移动端顶栏\"],nav[aria-label=\"主导航\"]');" +
-    "if(n&&n.getClientRects().length>0)return '1';" +
-    "var b=document.body;return b&&(b.innerText||'').trim().length>12?'1':'0';" +
-    "}catch(e){return '0';}})()"
+    "if(n&&n.getClientRects().length>0)visible='1';" +
+    "if(visible==='0'){var b=document.body;if(b&&(b.innerText||'').trim().length>12)visible='1';}" +
+    "if(!d.hailuoAuthPhase)return 'legacy:'+visible;" +
+    "if(d.hailuoAuthPhase==='authed')return 'authed';" +
+    "if(d.hailuoAuthPhase==='login'){" +
+    "if(d.hailuoLoginPending==='1')return 'pending';" +
+    "if(d.hailuoLoginError==='1'||d.hailuoLoginStep==='totp')return 'manual';" +
+    "return 'login-idle';}" +
+    "return 'pending';" +
+    "}catch(e){return 'pending';}})()"
+
+/** 判断自动登录流程是否已真正进入主页（用于隐藏登录页上的原生退出胶囊）。 */
+private const val AUTH_PROBE_JS = "(function(){try{" +
+    "var d=document.documentElement.dataset||{};" +
+    "if(d.hailuoAuthPhase)return d.hailuoAuthPhase==='authed'?'authed':'login';" +
+    "var u=document.querySelector('#gate-username,#gate-totp');if(u)return 'login';" +
+    "var n=document.querySelector('nav[aria-label=\"移动端顶栏\"],nav[aria-label=\"主导航\"]');" +
+    "return n&&n.getClientRects().length>0?'authed':'login';" +
+    "}catch(e){return 'login';}})()"
 
 private fun errorMessage(code: Int): String = when (code) {
     WebViewClient.ERROR_HOST_LOOKUP -> "无法解析节点域名，请检查节点网址是否正确。"
