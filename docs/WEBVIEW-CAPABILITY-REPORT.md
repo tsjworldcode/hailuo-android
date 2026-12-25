@@ -151,4 +151,21 @@ adb.exe shell am start -n io.github.tsjworldcode.hailuome/.MainActivity
 - **Lint / 单测**：`:app:lintDebug` 成功；`:app:testDebugUnitTest` 9/9。
 - **release APK 模拟器实测（Android 16）**：卸载 debug 后安装签名 release 包 → 首屏三输入自动登录成功进入 Home；`am force-stop` 后冷启动直接恢复 Home 且发帖框正常（证明 R8 下 W1/W2 桥接正常）；进入 Settings → Advanced → Export JSON 成功保存到 `下载/Hailuo`（证明 R8 下 W3 正常）；日志无 FATAL / 未捕获异常。
 - **CI / 文档**：新增 `.github/workflows/android.yml`（push/PR 跑单测+lint+debug APK；`v*` tag 解码 Secrets 构建签名 release、生成 `.sha256` 与 `mapping.txt` 并发布 GitHub Release）；新增 `docs/release.md`、`docs/PRIVACY.md`；README/PLAN 同步。本仓库目前尚未配置 GitHub remote，工作流需推送后才实际运行。
-- **仍未完成**：真机语音/扫码/国产 ROM 验证；TOTP 真实账号回归；Phase 4 之后如要上架应用商店另评估合规材料。（测试节点私信身份已对齐并完成双向加密收发回归，见 §7.2。）
+- **仍未完成**：真机语音/扫码/国产 ROM 验证；TOTP 真实账号回归；Phase 4 之后如要上架应用商店另评估合规材料。（测试节点私信身份已对齐并完成双向加密私信收发回归，见 §7.2。）
+
+## 9. 真机反馈修复（App v1.0.1，2026-12-25）
+
+真机测试反馈三项问题，均已修复并在 Android 16 模拟器 release 包与 360×760 窄屏浏览器核验：
+
+1. **App 图标改为网站同款**
+   - 重写 `res/drawable/ic_launcher_foreground.xml`（使用网页端 `/icon-512.svg` 同源白色海螺螺旋路径），新增 `res/drawable/ic_launcher_background.xml`（`#3B5BDB → #2F4AC9` 蓝紫渐变）与 `res/drawable/ic_hailuo_logo.xml`（品牌加载页图标）。
+   - `mipmap-anydpi-v26/ic_launcher.xml`、`ic_launcher_round.xml` 改用渐变背景；模拟器应用列表截图确认蓝底白色海螺图标替换原图标。
+2. **登录过程不再白板**
+   - `WebScreen.kt` 新增 `pageReady` 与 `PAINT_PROBE_JS` 轮询：`onPageFinished` 后检测 WebView 是否已出现可见登录表单/顶栏/侧栏，首次绘制前显示 `NodeLoadingOverlay`。
+   - 加载页参考 Twitter 登录过程：品牌图标、`海螺`、`正在登录你的节点`/`正在打开你的节点`、进度条、时间线骨架与隐私说明；避免出现仅有白底 + 顶部细进度条的空屏。
+   - 模拟器实测：点击登录后 0.3s/2s 显示品牌加载页，约 8s 显示网页登录页品牌卡片与 `Logging in...`，约 25s 进入首页；无白板、无崩溃。
+3. **窄屏改为顶部 + 底部导航，时间线加宽**
+   - 网页端 `LeftNav.astro` 改为 `hidden md:flex`（仅桌面显示）；`Layout.astro` 重新在 `SiteAuthGate` 内渲染 `MobileBottomNav`，窄屏顶部保留 `NavBar`（品牌 logo + 退出），底部为 8 个页面 Tab（首页/发帖/个人主页/关注/消息/群聊/记录/设置）。
+   - `MobileBottomNav.astro` 改为 body flex 子项流式布局（`shrink-0`，不再 fixed 覆盖内容），并移除底部重复退出按钮；`Messages.tsx` / `GroupsChat.tsx` 根容器改 `h-full` 适配上下栏高度。
+   - 部署测试节点 Pages `1.1.26122514.93`；Playwright 360×760 实测：左侧栏 `display:none`、主栏宽度 360/360、顶栏 57px、底栏 56px；消息页聊天输入框位于底栏上方未被遮挡；Android 模拟器 release 包登录后首页时间线占满屏宽并显示底部导航。
+   - 验证：`npm run typecheck --workspace=web` 0 error、`npm run build --workspace=web` 成功；更新时间线/布局相关契约测试通过；Android `:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:assembleRelease` 成功。

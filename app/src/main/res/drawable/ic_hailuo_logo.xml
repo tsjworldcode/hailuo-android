@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 网页端网站图标同款：蓝紫渐变圆底 + 白色海螺螺旋；用于登录/打开节点的品牌加载页 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M54,4a50,50 0,1 0,0 100a50,50 0,1 0,0 -100z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="104"
+                android:endY="104"
+                android:startX="4"
+                android:startY="4"
+                android:type="linear">
+                <item
+                    android:color="#FF3B5BDB"
+                    android:offset="0" />
+                <item
+                    android:color="#FF2F4AC9"
+                    android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <group
+        android:scaleX="0.2109375"
+        android:scaleY="0.2109375">
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="40"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M200,128C296,128 352,184 352,264C352,344 296,384 240,384C184,384 160,352 160,312C160,272 184,256 208,256C232,256 244,274.4 244,292" />
+    </group>
+</vector>

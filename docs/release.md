@@ -2,22 +2,23 @@
 
 本文覆盖 release 签名、R8 混淆、构建校验、GitHub Actions 出包与发布检查清单。密钥与密码**绝不入库**。
 
-## 1. 当前发布信息（v1.0.0）
+## 1. 当前发布信息（v1.0.1）
 
 | 项 | 值 |
 |---|---|
 | 包名 / 显示名 | `io.github.tsjworldcode.hailuome` / 海螺 |
-| versionName / versionCode | `1.0.0` / `1` |
+| versionName / versionCode | `1.0.1` / `2` |
 | minSdk / targetSdk / compileSdk | 29（Android 10）/ 36 / 36 |
 | 签名方案 | APK Signature Scheme v2（RSA 4096，SHA256withRSA，有效期 10000 天） |
 | 签名证书 DN | `CN=Hailuo, OU=Hailuo, O=Hailuo, C=CN`（无个人身份信息） |
 | 签名证书 SHA-256 | `c8873bf01d21214b99e6e9b2525839ee889a384a4b95d76d14b1299e6aab88cf` |
-| 本机构建产物 | `app/build/outputs/apk/release/app-release.apk`（约 2.35 MB） |
-| 本机构建 APK SHA-256 | `35cf1e0a914ff9f3ea9130e20d9202ec5328ea73396ac6da736f7e15fcce0451` |
+| 本机构建产物 | `app/build/outputs/apk/release/app-release.apk`（2,477,224 字节，约 2.36 MB） |
+| 本机构建 APK SHA-256 | `456166daafee3e4db10913c59238a529c9a19a95a7749967cc32a8094209ad73`（v1.0.1 本机快照；GitHub Actions 重建会变化） |
 | R8 映射 | `app/build/outputs/mapping/release/mapping.txt`（每次发布随包归档，用于崩溃还原） |
 | 远程仓库 | 私有仓库 `https://github.com/tsjworldcode/hailuo-android`（验证通过后再公开） |
 | Actions 实跑（v1.0.0） | 工作流运行成功（run `51705330873`）；Release：<https://github.com/tsjworldcode/hailuo-android/releases/tag/v1.0.0> |
-| Actions 出包 APK | `hailuo-android-v1.0.0.apk`（2,459,136 字节，SHA-256 `4662dff5fc9bef13353925513b55aade28ba87dec1c6f7b5f9942c53aad8983e`）；`apksigner` 验证通过，证书 SHA-256 与本机一致 |
+| Actions 出包 APK（v1.0.0） | `hailuo-android-v1.0.0.apk`（2,459,136 字节，SHA-256 `4662dff5fc9bef13353925513b55aade28ba87dec1c6f7b5f9942c53aad8983e`）；`apksigner` 验证通过，证书 SHA-256 与本机一致 |
+| v1.0.1 变更 | 真机反馈修复：App 图标改为网页端同款海螺图标；新增原生品牌登录加载页（`NodeLoadingOverlay`）；网页端窄屏恢复顶部 NavBar + 底部 MobileBottomNav，时间线全宽 |
 
 > APK 的 SHA-256 每次重新构建都会变化（取决于构建环境/时间戳等）；GitHub Actions 发布时会重新生成 `.sha256` 文件，以 Release 附件里的 `.sha256` 为准。
 

@@ -92,8 +92,25 @@ fun WebScreen(
     val holder = remember { WebViewHolder() }
     var progress by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
+    // WebView 首次加载完成不等于已有可见内容（远程 JS/登录页初始化期间会白板）；
+    // 轮询到可见登录页/导航才隐藏原生品牌加载页。
+    var pageReady by remember { mutableStateOf(false) }
+    var paintPollToken by remember { mutableIntStateOf(0) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var showRootMenu by remember { mutableStateOf(false) }
+    val loginFlow = remember { initialLogin != null }
+
+    fun pollForPaintedContent(view: WebView, token: Int) {
+        if (token != paintPollToken) return
+        view.evaluateJavascript(PAINT_PROBE_JS) { result ->
+            if (token != paintPollToken) return@evaluateJavascript
+            if (result == "\"1\"" || result == "1") {
+                pageReady = true
+            } else if (loadError == null && holder.webView === view) {
+                view.postDelayed({ pollForPaintedContent(view, token) }, 200)
+            }
+        }
+    }
 
     var pendingFileCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
     var pendingPermission by remember { mutableStateOf<PendingWebPermission?>(null) }
@@ -147,10 +164,12 @@ fun WebScreen(
                         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                             loading = true
                             loadError = null
+                            paintPollToken += 1
                         }
 
                         override fun onPageFinished(view: WebView, url: String?) {
                             loading = false
+                            pollForPaintedContent(view, paintPollToken)
                         }
 
                         override fun onReceivedError(
@@ -160,12 +179,14 @@ fun WebScreen(
                         ) {
                             if (!request.isForMainFrame) return
                             loading = false
+                            paintPollToken += 1
                             loadError = errorMessage(error.errorCode)
                         }
 
                         override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
                             handler.cancel()
                             loading = false
+                            paintPollToken += 1
                             loadError = "节点 HTTPS 证书校验失败，已停止加载。"
                         }
                     }
@@ -278,6 +299,8 @@ fun WebScreen(
                     Spacer(Modifier.height(24.dp))
                     Button(onClick = {
                         loadError = null
+                        pageReady = false
+                        paintPollToken += 1
                         loading = true
                         holder.webView?.loadUrl(origin)
                     }) {
@@ -289,6 +312,12 @@ fun WebScreen(
                     }
                 }
             }
+        } else if (!pageReady) {
+            NodeLoadingOverlay(
+                progress = progress,
+                loggingIn = loginFlow,
+                modifier = Modifier.fillMaxSize(),
+            )
         } else if (loading) {
             LinearProgressIndicator(
                 progress = { if (progress in 0..100) progress / 100f else 0f },
@@ -352,6 +381,14 @@ private fun openExternally(context: Context, uri: Uri) {
         // 没有可处理该链接的应用：留在当前页面，不崩溃。
     }
 }
+
+/** 判断 WebView 是否已经绘制出可见内容（登录表单，或顶栏/侧栏导航）。 */
+private const val PAINT_PROBE_JS = "(function(){try{" +
+    "var u=document.querySelector('#gate-username');if(u&&u.getClientRects().length>0)return '1';" +
+    "var n=document.querySelector('nav[aria-label=\"移动端顶栏\"],nav[aria-label=\"主导航\"]');" +
+    "if(n&&n.getClientRects().length>0)return '1';" +
+    "var b=document.body;return b&&(b.innerText||'').trim().length>12?'1':'0';" +
+    "}catch(e){return '0';}})()"
 
 private fun errorMessage(code: Int): String = when (code) {
     WebViewClient.ERROR_HOST_LOOKUP -> "无法解析节点域名，请检查节点网址是否正确。"
