@@ -13,6 +13,7 @@ captures/
 # 签名与密钥（绝不入库）
 *.jks
 *.keystore
+*.p12
 keystore.properties
 *.aab
 

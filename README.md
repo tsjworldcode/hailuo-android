@@ -4,9 +4,10 @@
 
 - **包名（applicationId）**：`io.github.tsjworldcode.hailuome`（已定；显示名「海螺」）
 - **最低 Android 版本**：Android 10（`minSdk 29`，覆盖约 94% 活跃设备）
-- **当前阶段**：Phase 0/1/2/3 核心已完成（Android 16 模拟器已实测：三输入自动登录、强杀进程后 24h 内免密恢复、错误密码单次报错、退出清登录态、关闭保持登录、旧页面降级、Blob 文件原生保存到 `下载/Hailuo`）；下一步 Phase 4 发布工程化与真机补验
+- **当前阶段**：Phase 0–4 已完成（v1.0.0 签名 release APK + R8 已构建并在 Android 16 模拟器回归通过；网页桥接 W1/W2/W3 已部署测试节点；桌面 Chrome 对照已确认历史私信解密报错为测试节点旧 DM 身份问题，非 App 问题）；剩余真机补验与 TOTP 真实账号回归
+- **签名与发布**：release 签名密钥在仓库外 `E:\android-toolchain\keys\`（不入库，需离线备份）；签名 APK 位于 `app/build/outputs/apk/release/app-release.apk`；详见 [docs/release.md](docs/release.md)、[docs/PRIVACY.md](docs/PRIVACY.md)
 - **桥接协议**：`window.hailuoAndroidBridge`（W1 自动填充 / W2 保持登录 / W3 文件保存）；网页端改动在 `hailuo-node-cf` 提交 `431e9c21`，测试节点 Pages 版本 `1.1.26122423.41`
-- **已知待办**：真机补验语音采音与扫码；TOTP 真实账号回归；设置页真实导出按钮 UI 点击；桌面浏览器对照历史私信解密 `OperationError`；Phase 4 签名 release APK / R8 / CI
+- **已知待办**：真机补验语音采音/通话与扫码；TOTP 真实账号回归；测试节点私信身份重新对齐后测加密私信；配置 GitHub remote 后实际跑一次 tag 出包工作流
 - **技术栈**：Kotlin 2.3.21 + Jetpack Compose + AGP 8.13.2 / Gradle 8.14.3；compileSdk/targetSdk 36，minSdk 29
 - **测试方式**：先使用 Android 模拟器（`hailuo_api36` / `hailuo_api29`），无真机；实测报告见 [docs/WEBVIEW-CAPABILITY-REPORT.md](docs/WEBVIEW-CAPABILITY-REPORT.md)
 - **本机构建**：JDK 21 / Android SDK / AVD 安装在 `E:\android-toolchain`，构建命令 `.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug`

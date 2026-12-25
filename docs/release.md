@@ -1,0 +1,115 @@
+# 海螺安卓客户端（hailuo-android）发布手册
+
+本文覆盖 release 签名、R8 混淆、构建校验、GitHub Actions 出包与发布检查清单。密钥与密码**绝不入库**。
+
+## 1. 当前发布信息（v1.0.0）
+
+| 项 | 值 |
+|---|---|
+| 包名 / 显示名 | `io.github.tsjworldcode.hailuome` / 海螺 |
+| versionName / versionCode | `1.0.0` / `1` |
+| minSdk / targetSdk / compileSdk | 29（Android 10）/ 36 / 36 |
+| 签名方案 | APK Signature Scheme v2（RSA 4096，SHA256withRSA，有效期 10000 天） |
+| 签名证书 DN | `CN=Hailuo, OU=Hailuo, O=Hailuo, C=CN`（无个人身份信息） |
+| 签名证书 SHA-256 | `c8873bf01d21214b99e6e9b2525839ee889a384a4b95d76d14b1299e6aab88cf` |
+| 本机构建产物 | `app/build/outputs/apk/release/app-release.apk`（约 2.35 MB） |
+| 本机构建 APK SHA-256 | `35cf1e0a914ff9f3ea9130e20d9202ec5328ea73396ac6da736f7e15fcce0451` |
+| R8 映射 | `app/build/outputs/mapping/release/mapping.txt`（每次发布随包归档，用于崩溃还原） |
+
+> APK 的 SHA-256 每次重新构建都会变化（取决于构建环境/时间戳等）；GitHub Actions 发布时会重新生成 `.sha256` 文件，以 Release 附件里的 `.sha256` 为准。
+
+## 2. 签名密钥与保管
+
+- **本机密钥位置（仓库外，不入库）**：`E:\android-toolchain\keys\hailuo-release.p12`，别名 `hailuo`；密码保存在 `E:\android-toolchain\keys\keystore.properties` 与项目根 `keystore.properties`（均在 `.gitignore` 中）。
+- **必须离线备份**：keystore 文件 + 密码。丢失后无法再发布可覆盖升级已安装用户的版本（只能换包名，会被系统当成新 App）。
+- **不得提交**：`*.p12` / `*.jks` / `*.keystore` / `keystore.properties` 已被 `.gitignore` 忽略；不要把密码写进 README、Issue、Release notes 或工作流。
+- 如需轮换证书：只能作为新应用发布（新包名+新 applicationId），不建议。
+
+## 3. 本地构建 release APK
+
+前置：JDK 21、Android SDK（本机在 `E:\android-toolchain`）。`keystore.properties` 格式：
+
+```properties
+storeFile=E\:\\android-toolchain\\keys\\hailuo-release.p12
+storePassword=***
+keyAlias=hailuo
+keyPassword=***
+```
+
+Windows PowerShell：
+
+```powershell
+$env:JAVA_HOME = 'E:\android-toolchain\jdk\jdk-21.0.13.1+2'
+$env:ANDROID_HOME = 'E:\android-toolchain\sdk'
+$env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:Path"
+
+# 单测 + 签名 release（默认开启 R8 + 资源压缩）
+.\gradlew.bat :app:testDebugUnitTest :app:assembleRelease --console=plain
+
+# 校验签名与证书
+& "$env:ANDROID_HOME\build-tools\36.0.0\apksigner.bat" verify --verbose --print-certs app\build\outputs\apk\release\app-release.apk
+
+# 生成 SHA-256 校验文件
+$apk = 'app\build\outputs\apk\release\app-release.apk'
+$hash = (Get-FileHash $apk -Algorithm SHA256).Hash.ToLower()
+Set-Content 'app\build\outputs\apk\release\app-release.apk.sha256' "$hash  app-release.apk" -Encoding ASCII
+```
+
+- 未配置 `keystore.properties` 且没有 CI 环境变量时，`assembleRelease` 仍可执行但产物为未签名（`app-release-unsigned.apk` / 无签名），不能直接分发。
+- CI 通过环境变量注入签名（优先于 `keystore.properties` 未提供时）：
+  - `ANDROID_KEYSTORE_PATH`（工作流里解码后的 `.p12` 路径）
+  - `ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`
+- `app/proguard-rules.pro` 保留了 `HailuoAppBridge`（WebView 原生桥接 W1/W2/W3）相关类与内部匿名回调；开启 R8 后已实测自动登录、冷启动恢复、设置页导出到「下载/Hailuo」均正常。
+- **每次发布**：把 `mapping.txt` 与对应版本 APK、SHA-256 一起归档（或上传到 GitHub Release / 内部制品库），否则 release 崩溃栈无法还原。
+
+## 4. GitHub Actions 出包
+
+工作流：`.github/workflows/android.yml`
+
+- **push / PR / 手动触发**：运行单测、`lintDebug`、`assembleDebug`，上传 debug APK 制品（保留 14 天）。
+- **推送 `v*` tag**：额外构建**签名 release APK**，产出 `hailuo-android-<tag>.apk`、`.sha256`、`mapping-<tag>.txt`，并自动创建/更新 GitHub Release。
+- 首次使用前需在 GitHub 仓库 Settings → Secrets and variables → Actions 配置：
+
+| Secret | 说明 |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | keystore 文件的 base64（单行；Windows：`[Convert]::ToBase64String([IO.File]::ReadAllBytes('...\hailuo-release.p12'))`） |
+| `ANDROID_KEYSTORE_PASSWORD` | keystore 密码 |
+| `ANDROID_KEY_ALIAS` | `hailuo` |
+| `ANDROID_KEY_PASSWORD` | 密钥密码（PKCS12 通常同 keystore 密码） |
+
+发布流程：
+
+```bash
+# 1) 更新 app/build.gradle.kts 的 versionCode +1、versionName
+# 2) 回归（本地或 CI）
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+# 3) 提交并打 tag
+git tag v1.0.0
+git push origin main --tags
+# 4) 等 GitHub Actions 完成，在 Releases 下载 APK 与 .sha256 做真机验收
+```
+
+> 当前仓库仅在本地（尚无 GitHub remote）；推送后工作流才会生效。首次发布前请先完成真机冒烟。
+
+## 5. 发布前检查清单
+
+- [ ] `versionCode` 比上一版 +1，`versionName` 更新
+- [ ] 单测通过、`lintDebug` 通过、`assembleRelease` 成功
+- [ ] `apksigner verify --verbose --print-certs` 显示 `Verifies` 且证书 SHA-256 与本文件一致
+- [ ] release 包实测：首屏三输入自动登录、强杀重开免密恢复、退出后回登录页、设置页「Export JSON」保存到 `下载/Hailuo`
+- [ ] 测试数据清理（不在节点留下测试帖/备份）
+- [ ] 生成并公布 `.sha256`；归档 `mapping.txt`
+- [ ] GitHub Release 说明附安装方式、SHA-256、隐私说明链接
+- [ ] 真机补验（如暂无真机需在发布说明中注明）：语音采音/通话、扫码、国产 ROM WebView
+- [ ] 未把 keystore / 密码 / 测试账号写进仓库或 Release
+
+## 6. 回滚策略
+
+- App 侧：发现问题时不要删除旧 Release；把最新 Release 标为 pre-release 或重新发布上一版说明。Android 不支持降级安装同 versionCode，需下载上一版本并先卸载（会清本地 App 数据，需提前提示）。
+- 网页端（`hailuo-node-cf/web`）的 App 适配全部向后兼容，旧节点网页端可继续使用（自动填充/保持登录/Blob 原生保存降级为网页原有行为），因此回滚网页端不会让已安装 App 崩溃。
+
+## 7. 隐私与合规
+
+- 隐私说明见 [`PRIVACY.md`](PRIVACY.md)，随 Release / 仓库公开。
+- 不集成统计、广告、崩溃上报 SDK；不读取设备标识；不连接开发者服务器；所有网络请求仅发往用户填写的节点。
+- 权限仅 `INTERNET`（必需）、`CAMERA` / `RECORD_AUDIO`（当网页需要扫码、拍照、语音通话时运行时申请）；不申请存储/定位/通讯录权限。

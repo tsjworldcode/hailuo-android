@@ -133,12 +133,21 @@ adb.exe shell am start -n io.github.tsjworldcode.hailuome/.MainActivity
 | 旧页面降级（无桥接调用） | ✅ | 加载仅含普通页面的本地测试站正常渲染、不崩溃；无自动登录副作用 |
 | W3 原生保存文件协议 | ✅ | 测试页 `getCapabilities`（含 `fileSave`）→ `fileSaveBegin/Chunk/Commit` 全部成功；`/sdcard/Download/Hailuo/hailuo-bridge-test.txt` 写入 54 字节且内容一致；系统 Toast「已保存到 下载/Hailuo/…」 |
 | TOTP 真实账号自动填充 | ⏳ 未测 | 测试账号未开启 2FA；逻辑沿用原 TOTP 第二步（自动提交收到 `TOTP_REQUIRED` 后页面显示验证码输入，密码保留在内存中供二次提交）|
-| 设置页真实导出按钮 UI 点击 | ⏳ 未点 | W3 协议与 4 个入口的契约已测；建议真机或后续 UI 自动化补点一次 |
+| 设置页真实导出按钮 UI 点击 | ✅ 通过（release/R8 包） | 路径：Settings → Advanced → Expand → Export JSON；系统提示「已保存到 下载/Hailuo/hailuo-local-data-20261225-0917.json」（665 字节），页面同时显示绿色导出成功提示 |
 | 设置页顶部 Tab | ℹ️ 非缺陷 | `SettingsCategoryNav` 移动端为 `overflow-x-auto` 横向滑动 chip，不是截断；可后续视体验优化 |
-| 桌面浏览器对照私信解密报错 | ⏳ 待做 | 测试节点历史私信/记录解密 `OperationError` 猜测为凭证重置后旧 DM 身份不匹配；需同账号桌面浏览器对照确认 |
+| 桌面浏览器对照私信解密报错 | ✅ 已对照（非 App 问题） | Windows Chrome headless 同账号登录成功；首页 35s 无 DM 报错；打开 `/messages/` 后同样出现 `[dm] inbox/outbox decrypt failed … reason=OperationError`（约 38s 内 177 条）且预览显示 `??`。确认是测试节点历史私信/DM 身份不匹配（疑似凭证重置后遗留），不是 WebView/App 专属问题 |
 
 ### 7.3 仍需后续处理
 
-- 真机补验：语音采音/通话音频路由、摄像头扫码、国产 ROM WebView。
-- TOTP 账号实测、设置页真实导出按钮点击回归、桌面浏览器对照历史私信解密 `OperationError`。
-- Phase 4：release 签名、R8（保留桥接相关规则）、GitHub Actions 构建与发布文档。
+- 真机补验：语音采音/通话音频路由、摄像头扫码、国产 ROM WebView（当前无真机）。
+- TOTP 真实账号自动填充回归（测试账号未开启 2FA）。
+- 测试节点历史私信解密：可在网页端重新生成并备份私信身份，或使用新会话/新数据验证加密收发。
+
+## 8. Phase 4 发布工程化与 release/R8 实测（2026-12-25）
+
+- **签名**：已生成 release keystore（RSA 4096 / SHA256withRSA / PKCS12，证书 `CN=Hailuo, OU=Hailuo, O=Hailuo, C=CN`，SHA-256 `c8873bf01d21214b99e6e9b2525839ee889a384a4b95d76d14b1299e6aab88cf`），存放在仓库外 `E:\android-toolchain\keys\`，不入库；`keystore.properties` 已 `.gitignore`。`app/build.gradle.kts` 支持本机 `keystore.properties` 与 CI 环境变量注入签名。
+- **R8 / 资源压缩**：release 开启 `isMinifyEnabled = true` + `isShrinkResources = true`；`app/proguard-rules.pro` 保留 `HailuoAppBridge` 及其内部回调。release 构建成功：`app-release.apk` 约 2.35 MB，`apksigner verify` 显示 `Verifies`、v2 签名通过；APK SHA-256 `35cf1e0a914ff9f3ea9130e20d9202ec5328ea73396ac6da736f7e15fcce0451`（本机构建快照）。
+- **Lint / 单测**：`:app:lintDebug` 成功；`:app:testDebugUnitTest` 9/9。
+- **release APK 模拟器实测（Android 16）**：卸载 debug 后安装签名 release 包 → 首屏三输入自动登录成功进入 Home；`am force-stop` 后冷启动直接恢复 Home 且发帖框正常（证明 R8 下 W1/W2 桥接正常）；进入 Settings → Advanced → Export JSON 成功保存到 `下载/Hailuo`（证明 R8 下 W3 正常）；日志无 FATAL / 未捕获异常。
+- **CI / 文档**：新增 `.github/workflows/android.yml`（push/PR 跑单测+lint+debug APK；`v*` tag 解码 Secrets 构建签名 release、生成 `.sha256` 与 `mapping.txt` 并发布 GitHub Release）；新增 `docs/release.md`、`docs/PRIVACY.md`；README/PLAN 同步。本仓库目前尚未配置 GitHub remote，工作流需推送后才实际运行。
+- **仍未完成**：真机语音/扫码/国产 ROM 验证；TOTP 真实账号回归；历史 DM 身份修复后私信加密发送回归；Phase 4 之后如要上架应用商店另评估合规材料。
