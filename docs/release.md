@@ -89,7 +89,7 @@ git push origin main --tags
 # 4) 等 GitHub Actions 完成，在 Releases 下载 APK 与 .sha256 做真机验收
 ```
 
-> 当前仓库仅在本地（尚无 GitHub remote）；推送后工作流才会生效。首次发布前请先完成真机冒烟。
+> 远程仓库已创建为**私有**仓库 `https://github.com/tsjworldcode/hailuo-android`，4 个签名 Secrets 已配置；推送 `v*` tag 即触发自动出包与 Release。仓库公开前请复查 README、docs 与 Release 中不含密钥、密码或测试账号信息。首次发布前请先完成真机冒烟（或在发布说明中注明未覆盖项）。
 
 ## 5. 发布前检查清单
 

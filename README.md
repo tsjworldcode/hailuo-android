@@ -7,7 +7,8 @@
 - **当前阶段**：Phase 0–4 已完成（v1.0.0 签名 release APK + R8 已构建并在 Android 16 模拟器回归通过；网页桥接 W1/W2/W3 已部署测试节点；桌面 Chrome 对照已确认历史私信解密报错为测试节点旧 DM 身份问题，非 App 问题）；剩余真机补验与 TOTP 真实账号回归
 - **签名与发布**：release 签名密钥在仓库外 `E:\android-toolchain\keys\`（不入库，需离线备份）；签名 APK 位于 `app/build/outputs/apk/release/app-release.apk`；详见 [docs/release.md](docs/release.md)、[docs/PRIVACY.md](docs/PRIVACY.md)
 - **桥接协议**：`window.hailuoAndroidBridge`（W1 自动填充 / W2 保持登录 / W3 文件保存）；网页端改动在 `hailuo-node-cf` 提交 `431e9c21`，测试节点 Pages 版本 `1.1.26122423.41`
-- **已知待办**：真机补验语音采音/通话与扫码；TOTP 真实账号回归；测试节点私信身份重新对齐后测加密私信；配置 GitHub remote 后实际跑一次 tag 出包工作流
+- **远程仓库**：私有仓库 `https://github.com/tsjworldcode/hailuo-android`（计划验证通过后再公开）；Actions 4 个签名 Secrets 已配置，推送 `v*` tag 自动出签名包与 Release
+- **已知待办**：真机补验语音采音/通话与扫码；TOTP 真实账号回归；测试节点私信身份重新对齐后测加密私信
 - **技术栈**：Kotlin 2.3.21 + Jetpack Compose + AGP 8.13.2 / Gradle 8.14.3；compileSdk/targetSdk 36，minSdk 29
 - **测试方式**：先使用 Android 模拟器（`hailuo_api36` / `hailuo_api29`），无真机；实测报告见 [docs/WEBVIEW-CAPABILITY-REPORT.md](docs/WEBVIEW-CAPABILITY-REPORT.md)
 - **本机构建**：JDK 21 / Android SDK / AVD 安装在 `E:\android-toolchain`，构建命令 `.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug`
