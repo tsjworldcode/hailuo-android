@@ -167,7 +167,7 @@ adb.exe shell am start -n io.github.tsjworldcode.hailuome/.MainActivity
 3. **窄屏改为顶部 + 底部导航，时间线加宽**
    - 网页端 `LeftNav.astro` 改为 `hidden md:flex`（仅桌面显示）；`Layout.astro` 重新在 `SiteAuthGate` 内渲染 `MobileBottomNav`，窄屏顶部保留 `NavBar`（品牌 logo + 退出），底部为 8 个页面 Tab（首页/发帖/个人主页/关注/消息/群聊/记录/设置）。
    - `MobileBottomNav.astro` 改为 body flex 子项流式布局（`shrink-0`，不再 fixed 覆盖内容），并移除底部重复退出按钮；`Messages.tsx` / `GroupsChat.tsx` 根容器改 `h-full` 适配上下栏高度。
-   - 部署测试节点 Pages `1.1.26122514.13`；Playwright 360×760 实测：左侧栏 `display:none`、主栏宽度 360/360、顶栏 57px、底栏 56px；消息页聊天输入框位于底栏上方未被遮挡；Android 模拟器 release 包登录后首页时间线占满屏宽并显示底部导航。
+   - 部署测试节点 Pages `1.1.26122515.22`；Playwright 360×760 实测：左侧栏 `display:none`、主栏宽度 360/360、顶栏 57px、底栏 56px；消息页聊天输入框位于底栏上方未被遮挡；Android 模拟器 release 包登录后首页时间线占满屏宽并显示底部导航。
    - 验证：`npm run typecheck --workspace=web` 0 error、`npm run build --workspace=web` 成功；更新时间线/布局相关契约测试通过；Android `:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:assembleRelease` 成功。
 
 ## 10. 二次真机反馈修复（App v1.0.2，2026-12-25）
@@ -187,3 +187,26 @@ adb.exe shell am start -n io.github.tsjworldcode.hailuome/.MainActivity
    - 模拟器验收：首屏截图视觉正常；登录加载页、错误页退出入口均可见。
 
 > 开发过程中排查发现 `authProbeReady` 仍不足够：首次 `bootstrapSession({ silent: shellVisible })` 会因 SSR `authed` 走静默分支，故新增 `authBootstrapping` 并在 `finally` 复位，确保探测期间始终是 `checking`。
+
+## 11. 登录流程重构：原生仅填节点网址 + 网页登录一次（App v1.0.3，2026-12-25）
+
+按用户确认方案实施，App 不保存密码：
+
+1. **原生首屏只填节点网址**
+   - `NodeSetupScreen.kt` 移除用户名、密码、「保持登录」开关，只保留节点网址输入、最近节点、品牌说明与顶部退出按钮。
+   - `HailuoApp.kt` / `NodeStore.kt` / `LoginModels.kt` 移除首屏凭据收集与 `pendingCredentials`，最近节点只保存 origin（旧 username 字段仅兼容读取、不展示）。
+2. **停用新版 W1 自动填充**
+   - `HailuoAppBridge.kt` 移除首屏凭据与构造期 `rememberLogin`；`consumeInitialLogin` / `discardInitialLogin` 保留空响应兼容旧网页，旧节点/旧 App 组合可安全降级到网页登录页。
+   - 用户名/密码/TOTP 只在节点网页端 `LoginScreen` 输入一次；原生 `WebScreen` 不再触碰登录凭据。
+3. **网页登录页「保持登录 24 小时」开关**
+   - `appBridge.ts` 新增 `setRememberLogin`；`LoginScreen.tsx` 在 App 内（原生 `getCapabilities` 声明 `rememberLoginChoice`）显示开关，默认值为原生持久化偏好；普通浏览器与旧版原生不显示/不生效。
+   - `HailuoAppBridge.kt` 使用 SharedPreferences `hailuo_bridge.remember_login` 持久化开关；`sessionSet` 开启时把 JWT 写入 Android Keystore，关闭时清除/不保存。
+   - `SiteAuthGate` 的认证阶段标记继续用于原生加载页与退出胶囊；网页登录页显示原生左上角「退出」，认证完成后自动隐藏。
+4. **窄屏登录页样式打磨**
+   - 卡片间距收紧、圆角主按钮、移动端隐藏部署状态面板（`hidden sm:block`）、新增保持登录开关行；中英文 i18n 新增 `loginRememberLogin` / `loginRememberHint` 并更新 snapshot。
+5. **实测（Android 16 模拟器 + 测试节点 Pages `1.1.26122515.22`）**
+   - 首屏仅节点网址 → 点击进入节点登录页（品牌卡片 + 保持登录开关 + 原生退出按钮）→ 输入用户名密码一次进入首页。
+   - 保持登录开启：强杀重开自动恢复首页（Keystore JWT 生效）。
+   - 保持登录关闭：强杀重开回到原生首屏（不保存 JWT；下次进入网页登录页用户名由网页预填）。
+   - 退出登录后回到网页登录页，用户名自动预填、保持登录开关保留上次选择。
+   - 验证：Android `:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleDebug`、`:app:assembleRelease` 成功；web `typecheck` 0 error、build 成功、`test-site-auth-gate-logic` 39/0、`test-i18n-key-parity` 62/0。

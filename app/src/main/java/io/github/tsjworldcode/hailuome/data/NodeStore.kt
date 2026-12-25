@@ -12,7 +12,7 @@ private val Context.hailuoNodeDataStore by preferencesDataStore(name = "hailuo_n
 
 /**
  * 最近使用的节点列表（本机存储）。
- * 只保存规范化后的节点 origin 与最近用户名；绝不保存密码。
+ * 只保存规范化后的节点 origin；绝不保存用户名或密码（旧数据里的 username 仅兼容读取、不再展示）。
  */
 class NodeStore(private val context: Context) {
     private val recentKey = stringPreferencesKey("recent_nodes_v2")
@@ -34,11 +34,10 @@ class NodeStore(private val context: Context) {
         }
     }
 
-    suspend fun addRecent(origin: String, username: String) {
+    suspend fun addRecent(origin: String) {
         context.hailuoNodeDataStore.edit { prefs ->
-            val cleanUser = sanitizeField(username)
             val next = (
-                listOf(RecentNode(origin, cleanUser)) +
+                listOf(RecentNode(origin)) +
                     parseRecent(prefs[recentKey]).filterNot { it.origin == origin }
                 ).take(MAX_RECENT)
             prefs[recentKey] = next.joinToString("\n") { node ->

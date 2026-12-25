@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,7 +27,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,31 +37,28 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.tsjworldcode.hailuome.R
-import io.github.tsjworldcode.hailuome.data.NodeConnectRequest
 import io.github.tsjworldcode.hailuome.data.NodeUrlResult
 import io.github.tsjworldcode.hailuome.data.RecentNode
 import io.github.tsjworldcode.hailuome.data.WebOrigin
 import io.github.tsjworldcode.hailuome.web.WebViewVersionPolicy
 
 /**
- * 首屏：节点网址 + 用户名 + 密码 + 保持登录开关。
- * 密码只存在当前界面内存（remember，不参与进程重建保存），点击后交给 WebView 页面自动登录。
+ * 首屏：只填写节点网页端地址。
+ * 用户点击后进入节点网页登录页，用户名、密码与 TOTP 只在节点网页端输入一次；
+ * App 本身不收集、不保存密码，仅通过 Android Keystore 保存「保持登录 24 小时」的 JWT。
  */
 @Composable
 fun NodeSetupScreen(
     recentNodes: List<RecentNode>,
-    onConnect: (NodeConnectRequest) -> Unit,
+    onOpenNode: (String) -> Unit,
     onRemoveRecent: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -71,11 +66,6 @@ fun NodeSetupScreen(
         (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     }
     var input by rememberSaveable { mutableStateOf("") }
-    var username by rememberSaveable { mutableStateOf("") }
-    // 密码不写入 rememberSaveable：进程被杀后必须重新输入
-    var password by remember { mutableStateOf("") }
-    var passwordVisible by remember { mutableStateOf(false) }
-    var rememberLogin by rememberSaveable { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     val webViewInfo = remember(context) { WebViewVersionPolicy.current(context) }
     val webViewSupported = remember(webViewInfo) { WebViewVersionPolicy.isSupported(webViewInfo) }
@@ -85,31 +75,13 @@ fun NodeSetupScreen(
             error = "系统 WebView 版本过旧，请先更新后再连接节点"
             return
         }
-        val node = when (val result = WebOrigin.parse(input, allowLocalHttp)) {
-            is NodeUrlResult.Ok -> result.node
-            is NodeUrlResult.Error -> {
-                error = result.message
-                return
+        when (val result = WebOrigin.parse(input, allowLocalHttp)) {
+            is NodeUrlResult.Ok -> {
+                error = null
+                onOpenNode(result.node.origin)
             }
+            is NodeUrlResult.Error -> error = result.message
         }
-        val cleanUsername = username.trim()
-        if (cleanUsername.isEmpty()) {
-            error = "请输入用户名"
-            return
-        }
-        if (password.isEmpty()) {
-            error = "请输入密码"
-            return
-        }
-        error = null
-        onConnect(
-            NodeConnectRequest(
-                origin = node.origin,
-                username = cleanUsername,
-                password = password,
-                rememberLogin = rememberLogin,
-            ),
-        )
     }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
@@ -153,19 +125,19 @@ fun NodeSetupScreen(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(18.dp))
             Text(
-                text = "登录你的海螺节点",
+                text = "打开你的海螺节点",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "输入节点网址和站主账号，自动完成登录并进入你的去中心化时间线。",
+                text = "填写节点网页端地址，下一步在节点自己的登录页完成登录。App 不保存密码，保持登录由节点页面控制。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
 
             if (!webViewSupported) {
                 Surface(
@@ -215,99 +187,22 @@ fun NodeSetupScreen(
                             colors = fieldColors,
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Uri,
-                                imeAction = ImeAction.Next,
+                                imeAction = ImeAction.Go,
                             ),
+                            keyboardActions = KeyboardActions(onGo = { submit() }),
                         )
-                        Spacer(Modifier.height(4.dp))
-                        OutlinedTextField(
-                            value = username,
-                            onValueChange = {
-                                username = it
-                                error = null
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("用户名") },
-                            placeholder = { Text("站主登录名") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
-                            colors = fieldColors,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Text,
-                                imeAction = ImeAction.Next,
-                            ),
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        OutlinedTextField(
-                            value = password,
-                            onValueChange = {
-                                password = it
-                                error = null
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("密码") },
-                            placeholder = { Text("站主密码") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
-                            colors = fieldColors,
-                            visualTransformation = if (passwordVisible) {
-                                VisualTransformation.None
-                            } else {
-                                PasswordVisualTransformation()
-                            },
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Password,
-                                imeAction = ImeAction.Done,
-                            ),
-                            keyboardActions = KeyboardActions(onDone = { submit() }),
-                            trailingIcon = {
-                                TextButton(onClick = { passwordVisible = !passwordVisible }) {
-                                    Text(if (passwordVisible) "隐藏" else "显示")
-                                }
-                            },
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.06f),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "保持登录",
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.Medium,
-                                    )
-                                    Text(
-                                        text = "本机加密保存登录状态（最长 24 小时），不保存密码",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                Spacer(Modifier.width(10.dp))
-                                Switch(
-                                    checked = rememberLogin,
-                                    onCheckedChange = { rememberLogin = it },
-                                )
-                            }
-                        }
                         error?.let { message ->
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 text = message,
                                 color = MaterialTheme.colorScheme.error,
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(10.dp))
                         Button(
                             onClick = { submit() },
-                            enabled = input.isNotBlank() && username.isNotBlank() && password.isNotEmpty(),
+                            enabled = input.isNotBlank(),
                             modifier = Modifier.fillMaxWidth().height(54.dp),
                             shape = RoundedCornerShape(28.dp),
                             colors = ButtonDefaults.buttonColors(
@@ -316,7 +211,7 @@ fun NodeSetupScreen(
                             ),
                         ) {
                             Text(
-                                text = "登录并打开",
+                                text = "进入节点登录",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -344,29 +239,18 @@ fun NodeSetupScreen(
                                     .fillMaxWidth()
                                     .clickable {
                                         input = recent.origin
-                                        if (recent.username.isNotBlank()) username = recent.username
                                         error = null
                                     }
-                                    .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                                    .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = recent.origin.removePrefix("https://").removePrefix("http://"),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                    )
-                                    if (recent.username.isNotBlank()) {
-                                        Text(
-                                            text = "上次登录：${recent.username}",
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
+                                Text(
+                                    text = recent.origin.removePrefix("https://").removePrefix("http://"),
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
                                 Spacer(Modifier.width(4.dp))
                                 TextButton(onClick = { onRemoveRecent(recent.origin) }) {
                                     Text("移除")
@@ -379,7 +263,7 @@ fun NodeSetupScreen(
 
             Spacer(Modifier.height(18.dp))
             Text(
-                text = "登录凭据只在当前页面内存中交给你的节点登录页，不保存密码；开启保持登录后仅在本机 Keystore 加密保存登录凭证。App 不会上传节点地址或密码到第三方，也不会收集设备信息。",
+                text = "登录凭据只在当前节点网页内输入并直接提交给节点，不经过 App 首屏保存；开启“保持登录 24 小时”后仅在本机 Keystore 加密保存登录凭证。App 不会上传节点地址或密码到第三方，也不会收集设备信息。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

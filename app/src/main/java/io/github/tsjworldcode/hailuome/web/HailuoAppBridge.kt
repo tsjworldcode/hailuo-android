@@ -15,7 +15,6 @@ import androidx.webkit.ScriptHandler
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
-import io.github.tsjworldcode.hailuome.data.LoginCredentials
 import io.github.tsjworldcode.hailuome.data.SessionVault
 import org.json.JSONArray
 import org.json.JSONObject
@@ -24,24 +23,24 @@ import java.io.FileOutputStream
 import java.util.concurrent.Executors
 
 /**
- * 原生 ↔ 网页桥接（W1 自动填充登录 / W2 保持登录 / W3 Blob 保存）。
+ * 原生 ↔ 网页桥接（W2 保持登录 / W3 Blob 保存；W1 自动填充已从新版首屏停用，仅保留兼容空实现）。
  *
  * - 使用 WebViewCompat.addWebMessageListener（非反射式 addJavascriptInterface），
  *   只对当前节点 origin 的主 frame 注入 `window.hailuoAndroidBridge`。
  * - 回调中再次校验 sourceOrigin / isMainFrame；消息与回复绝不写日志。
- * - 首屏密码只存在内存：被网页领取一次后立即清除，并通知上层清空状态。
+ * - 新版流程：原生首屏只填写节点网址，用户名/密码/TOTP 只在节点网页端输入一次；
+ *   「保持登录 24 小时」由网页登录页开关通过 setRememberLogin 通知原生，JWT 写入 Android Keystore。
+ * - 旧网页若仍调用 W1 consumeInitialLogin/discardInitialLogin，返回 null 安全降级到网页登录页。
  * - W3：网页把 Blob 分块（Base64）发来，后台线程写入临时文件，提交时写入
  *   系统「下载/Hailuo」，不依赖 WebView 失效的 a[download]。
  */
 class HailuoAppBridge(
     private val context: Context,
     private val origin: String,
-    private val rememberLogin: Boolean,
-    initialCredentials: LoginCredentials?,
     private val sessionVault: SessionVault,
-    private val onCredentialsConsumed: () -> Unit,
 ) {
-    private var pendingCredentials: LoginCredentials? = initialCredentials
+    private val bridgePrefs = context.getSharedPreferences(BRIDGE_PREFS_NAME, Context.MODE_PRIVATE)
+    private var rememberLogin: Boolean = bridgePrefs.getBoolean(KEY_REMEMBER_LOGIN, true)
     private var tokenStartScript: ScriptHandler? = null
 
     private val ioExecutor = Executors.newSingleThreadExecutor()
@@ -143,32 +142,21 @@ class HailuoAppBridge(
                     JSONObject()
                         .put("platform", "android")
                         .put("bridgeVersion", BRIDGE_VERSION)
-                        .put("features", JSONArray().put("autofillLogin").put("sessionVault").put("fileSave"))
+                        .put(
+                            "features",
+                            JSONArray().put("sessionVault").put("fileSave").put("rememberLoginChoice"),
+                        )
                         .put("rememberLogin", rememberLogin),
                 )
 
-                "consumeInitialLogin" -> {
-                    val credentials = pendingCredentials
-                    pendingCredentials = null
-                    if (credentials != null) {
-                        onCredentialsConsumed()
-                        success(
-                            id,
-                            JSONObject()
-                                .put("username", credentials.username)
-                                .put("password", credentials.password),
-                        )
-                    } else {
-                        success(id, JSONObject.NULL)
-                    }
-                }
+                // W1 已在新版 App 停用：保留旧网页兼容响应，不再接收/返还任何首屏密码。
+                "consumeInitialLogin", "discardInitialLogin" -> success(id, JSONObject.NULL)
 
-                "discardInitialLogin" -> {
-                    if (pendingCredentials != null) {
-                        pendingCredentials = null
-                        onCredentialsConsumed()
-                    }
-                    success(id, JSONObject.NULL)
+                "setRememberLogin" -> {
+                    val remember = payload?.optBoolean("remember", true) ?: true
+                    rememberLogin = remember
+                    bridgePrefs.edit().putBoolean(KEY_REMEMBER_LOGIN, remember).apply()
+                    success(id, JSONObject().put("rememberLogin", remember))
                 }
 
                 "sessionGet" -> {
@@ -178,6 +166,11 @@ class HailuoAppBridge(
 
                 "sessionSet" -> {
                     val token = payload?.optString("token", "").orEmpty()
+                    // 兼容一次性携带 remember 的调用；常规流程由网页先调 setRememberLogin 写入偏好。
+                    if (payload?.has("remember") == true) {
+                        rememberLogin = payload.optBoolean("remember", true)
+                        bridgePrefs.edit().putBoolean(KEY_REMEMBER_LOGIN, rememberLogin).apply()
+                    }
                     // 新会话写入后不再需要旧的启动注入脚本（sessionStorage 已同步持有新 JWT）
                     removeTokenStartScript()
                     // 「保持登录」关闭时：清掉旧 token，不保存新的；
@@ -358,10 +351,12 @@ class HailuoAppBridge(
 
     companion object {
         const val JS_OBJECT_NAME = "hailuoAndroidBridge"
-        const val BRIDGE_VERSION = 1
+        const val BRIDGE_VERSION = 2
 
         /** 与网页端 web/src/lib/auth.ts 的 SK.OWNER_JWT 保持一致（sessionStorage key）。 */
         private const val OWNER_JWT_SESSION_KEY = "hailuo:owner-jwt"
+        private const val BRIDGE_PREFS_NAME = "hailuo_bridge"
+        private const val KEY_REMEMBER_LOGIN = "remember_login"
         private const val MAX_DOWNLOAD_BYTES = 50L * 1024 * 1024
     }
 }

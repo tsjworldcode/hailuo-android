@@ -56,7 +56,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import io.github.tsjworldcode.hailuome.data.LoginCredentials
 import io.github.tsjworldcode.hailuome.data.SessionVault
 import io.github.tsjworldcode.hailuome.web.FileChooserSupport
 import io.github.tsjworldcode.hailuome.web.HailuoAppBridge
@@ -79,19 +78,18 @@ private data class PendingWebPermission(
  * - 只允许当前节点 origin 留在 WebView 内，其他链接交给系统浏览器
  * - 文件选择、麦克风/摄像头权限通过原生权限流程处理
  * - HTTPS 证书错误一律拒绝；根页面返回键弹出原生菜单
- * - 通过 HailuoAppBridge 向当前节点页面提供首屏登录凭据与 Keystore 登录态（W1/W2）
+ * - 通过 HailuoAppBridge 向当前节点页面提供 Keystore 登录态（W2 保持登录 / W3 Blob 保存）
+ * - 新版登录流程：首屏只填节点网址；用户名/密码/TOTP 只在节点网页端登录页输入一次
  */
 @Composable
 fun WebScreen(
     origin: String,
-    initialLogin: LoginCredentials?,
-    rememberLogin: Boolean,
     sessionVault: SessionVault,
-    onCredentialsConsumed: () -> Unit,
     onSwitchNode: () -> Unit,
 ) {
     val context = LocalContext.current
     val holder = remember { WebViewHolder() }
+    val hasStoredSession = remember { sessionVault.has(origin) }
     var progress by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     // WebView 首次加载完成不等于已有可见内容（远程 JS/登录页初始化期间会白板）；
@@ -100,9 +98,8 @@ fun WebScreen(
     var paintPollToken by remember { mutableIntStateOf(0) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var showRootMenu by remember { mutableStateOf(false) }
-    val loginFlow = remember { initialLogin != null }
-    // 原生首屏自动登录流程：在真正进入已登录主页前不揭示网页登录页；仅登录失败/TOTP 需人工操作时揭示。
-    var authCompleted by remember { mutableStateOf(!loginFlow) }
+    // 当前是否已进入已登录主页；未进入主页时在网页登录页左上角显示原生退出入口。
+    var authCompleted by remember { mutableStateOf(false) }
 
     fun pollForAuthCompleted(view: WebView, token: Int) {
         if (token != paintPollToken || authCompleted) return
@@ -124,17 +121,19 @@ fun WebScreen(
             val state = raw?.trim()?.removeSurrounding("\"") ?: ""
             val elapsed = SystemClock.elapsedRealtime() - startedAtMs
             val ready = when (state) {
-                "authed", "manual" -> true
-                // 自动登录刚提交前的极短空隙保持加载页，避免闪出网页登录表单
-                "login-idle" -> !loginFlow || elapsed >= 3500
-                // 旧节点没有 auth-phase 标记：给新页面 hydration 留足时间，避免在登录提交前揭开网页登录页
-                "legacy:1" -> !loginFlow || elapsed >= 10000
+                // 已登录主页 / 网页登录页（含 TOTP、错误提示）都已有可见内容
+                "authed", "manual", "login-idle" -> true
+                // 旧节点没有 auth-phase 标记：稍等 SSR/hydration 后回退到可见内容判断
+                "legacy:1" -> elapsed >= 1200
                 else -> false
             }
             if (ready) {
                 pageReady = true
-                if (state == "authed" && loginFlow) authCompleted = true
-                if (loginFlow && state != "authed") pollForAuthCompleted(view, token)
+                if (state == "authed") {
+                    authCompleted = true
+                } else {
+                    pollForAuthCompleted(view, token)
+                }
             } else if (loadError == null && holder.webView === view) {
                 view.postDelayed({ pollForPaintedContent(view, token, startedAtMs) }, 200)
             }
@@ -198,7 +197,13 @@ fun WebScreen(
 
                         override fun onPageFinished(view: WebView, url: String?) {
                             loading = false
-                            pollForPaintedContent(view, paintPollToken, SystemClock.elapsedRealtime())
+                            if (!pageReady) {
+                                pollForPaintedContent(view, paintPollToken, SystemClock.elapsedRealtime())
+                            } else {
+                                // 整页刷新（例如退出登录回到登录门禁）后重新同步认证态，决定是否显示退出入口
+                                authCompleted = false
+                                pollForAuthCompleted(view, paintPollToken)
+                            }
                         }
 
                         override fun onReceivedError(
@@ -282,10 +287,7 @@ fun WebScreen(
                     val bridge = HailuoAppBridge(
                         context = viewContext.applicationContext,
                         origin = origin,
-                        rememberLogin = rememberLogin,
-                        initialCredentials = initialLogin,
                         sessionVault = sessionVault,
-                        onCredentialsConsumed = onCredentialsConsumed,
                     )
                     holder.appBridge = bridge
                     // 冷启动/重进节点：若本机 Keystore 有该节点 JWT，则在文档开始时注入 sessionStorage
@@ -329,6 +331,7 @@ fun WebScreen(
                     Button(onClick = {
                         loadError = null
                         pageReady = false
+                        authCompleted = false
                         paintPollToken += 1
                         loading = true
                         holder.webView?.loadUrl(origin)
@@ -344,7 +347,7 @@ fun WebScreen(
         } else if (!pageReady) {
             NodeLoadingOverlay(
                 progress = progress,
-                loggingIn = loginFlow,
+                loggingIn = hasStoredSession,
                 onExit = onSwitchNode,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -355,8 +358,8 @@ fun WebScreen(
             )
         }
 
-        // 自动登录失败/TOTP 页面需要人工操作时，给 WebView 登录页补一个原生退出入口。
-        if (loadError == null && pageReady && loginFlow && !authCompleted) {
+        // 网页登录页（首次登录或保持登录失效）时，左上角提供原生退出/返回节点页入口。
+        if (loadError == null && pageReady && !authCompleted) {
             Surface(
                 modifier = Modifier
                     .align(Alignment.TopStart)
@@ -432,7 +435,7 @@ private fun openExternally(context: Context, uri: Uri) {
 /**
  * 判断 WebView 的登录/首屏阶段：
  * - 新版网页端由 SiteAuthGate 暴露 data-hailuo-auth-phase（authed/login/checking）；
- * - 自动登录提交中（pending）或初始化（checking）保持原生加载页，直到进入主页或需要人工输入 TOTP/看到错误；
+ * - 初始化/恢复登录（checking）保持原生品牌加载页，直到进入主页或出现网页登录页；
  * - 旧节点无 data 标记时回退到 legacy:可见内容 判断。
  */
 private const val PAINT_PROBE_JS = "(function(){try{" +
@@ -451,7 +454,7 @@ private const val PAINT_PROBE_JS = "(function(){try{" +
     "return 'pending';" +
     "}catch(e){return 'pending';}})()"
 
-/** 判断自动登录流程是否已真正进入主页（用于隐藏登录页上的原生退出胶囊）。 */
+/** 判断是否已真正进入已登录主页（用于隐藏登录页上的原生退出胶囊）。 */
 private const val AUTH_PROBE_JS = "(function(){try{" +
     "var d=document.documentElement.dataset||{};" +
     "if(d.hailuoAuthPhase)return d.hailuoAuthPhase==='authed'?'authed':'login';" +

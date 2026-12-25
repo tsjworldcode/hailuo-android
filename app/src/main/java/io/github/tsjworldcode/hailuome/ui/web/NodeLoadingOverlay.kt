@@ -86,7 +86,7 @@ fun NodeLoadingOverlay(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = if (loggingIn) {
-                        "正在安全验证账号并加载内容，请稍候…"
+                        "正在恢复登录并加载内容，请稍候…"
                     } else {
                         "正在连接节点并加载页面，请稍候…"
                     },
