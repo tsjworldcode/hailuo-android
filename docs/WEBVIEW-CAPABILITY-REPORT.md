@@ -167,5 +167,5 @@ adb.exe shell am start -n io.github.tsjworldcode.hailuome/.MainActivity
 3. **窄屏改为顶部 + 底部导航，时间线加宽**
    - 网页端 `LeftNav.astro` 改为 `hidden md:flex`（仅桌面显示）；`Layout.astro` 重新在 `SiteAuthGate` 内渲染 `MobileBottomNav`，窄屏顶部保留 `NavBar`（品牌 logo + 退出），底部为 8 个页面 Tab（首页/发帖/个人主页/关注/消息/群聊/记录/设置）。
    - `MobileBottomNav.astro` 改为 body flex 子项流式布局（`shrink-0`，不再 fixed 覆盖内容），并移除底部重复退出按钮；`Messages.tsx` / `GroupsChat.tsx` 根容器改 `h-full` 适配上下栏高度。
-   - 部署测试节点 Pages `1.1.26122514.93`；Playwright 360×760 实测：左侧栏 `display:none`、主栏宽度 360/360、顶栏 57px、底栏 56px；消息页聊天输入框位于底栏上方未被遮挡；Android 模拟器 release 包登录后首页时间线占满屏宽并显示底部导航。
+   - 部署测试节点 Pages `1.1.26122514.13`；Playwright 360×760 实测：左侧栏 `display:none`、主栏宽度 360/360、顶栏 57px、底栏 56px；消息页聊天输入框位于底栏上方未被遮挡；Android 模拟器 release 包登录后首页时间线占满屏宽并显示底部导航。
    - 验证：`npm run typecheck --workspace=web` 0 error、`npm run build --workspace=web` 成功；更新时间线/布局相关契约测试通过；Android `:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:assembleRelease` 成功。
