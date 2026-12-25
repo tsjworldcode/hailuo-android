@@ -136,12 +136,13 @@ adb.exe shell am start -n io.github.tsjworldcode.hailuome/.MainActivity
 | 设置页真实导出按钮 UI 点击 | ✅ 通过（release/R8 包） | 路径：Settings → Advanced → Expand → Export JSON；系统提示「已保存到 下载/Hailuo/hailuo-local-data-20261225-0917.json」（665 字节），页面同时显示绿色导出成功提示 |
 | 设置页顶部 Tab | ℹ️ 非缺陷 | `SettingsCategoryNav` 移动端为 `overflow-x-auto` 横向滑动 chip，不是截断；可后续视体验优化 |
 | 桌面浏览器对照私信解密报错 | ✅ 已对照（非 App 问题） | Windows Chrome headless 同账号登录成功；首页 35s 无 DM 报错；打开 `/messages/` 后同样出现 `[dm] inbox/outbox decrypt failed … reason=OperationError`（约 38s 内 177 条）且预览显示 `??`。确认是测试节点历史私信/DM 身份不匹配（疑似凭证重置后遗留），不是 WebView/App 专属问题 |
+| 测试节点私信身份对齐与加密私信收发回归 | ✅ 通过（2026-12-25） | 在测试节点 `5da477`（本地站主）与对端 `04c0c5`（美国海螺 `@hailuo-1c124205`）的「设置 → 内容与隐私 → 私信与隐私」分别执行「重新生成并备份私信身份」：本地 `dm_pubkey` `ff9daa2d…`→`4f4ef022…`，对端 → `44977cbe…`；两节点 `dm_wrapped_identity.public_key_hex` 均与 `users.dm_pubkey` 一致（对端原 `legacy_pending` 消失；对端登录凭证先重置为 v2 校验并验证可登录，不记录密码）。两个独立 Chrome 会话登录后双向收发：本地发送 `验收-A2B-20261225041207`，对端 inbox 解密显示明文并入库；对端回复 `验收-B2A-20261225041207`，本地 inbox 解密显示明文并入库（本地 D1：出站 epoch 4 / 入站 epoch 5）。双方列表预览更新为新消息，无「私信身份密钥不可用」与「收到的消息无法解密」提示；新消息无 `[dm]` 解密警告。本地 3 条旧 epoch 1 历史消息与对端旧消息仍按 E2EE 设计不可恢复，仅余非阻断 console 警告 |
 
 ### 7.3 仍需后续处理
 
 - 真机补验：语音采音/通话音频路由、摄像头扫码、国产 ROM WebView（当前无真机）。
 - TOTP 真实账号自动填充回归（测试账号未开启 2FA）。
-- 测试节点历史私信解密：可在网页端重新生成并备份私信身份，或使用新会话/新数据验证加密收发。
+- 测试节点私信身份已对齐并完成双向加密收发回归（见 7.2）；旧身份时期的历史消息因旧私钥丢失按 E2EE 设计不可恢复，保留不删；如需清理历史会话可在网页端「删除聊天记录」由用户显式操作。
 
 ## 8. Phase 4 发布工程化与 release/R8 实测（2026-12-25）
 
@@ -150,4 +151,4 @@ adb.exe shell am start -n io.github.tsjworldcode.hailuome/.MainActivity
 - **Lint / 单测**：`:app:lintDebug` 成功；`:app:testDebugUnitTest` 9/9。
 - **release APK 模拟器实测（Android 16）**：卸载 debug 后安装签名 release 包 → 首屏三输入自动登录成功进入 Home；`am force-stop` 后冷启动直接恢复 Home 且发帖框正常（证明 R8 下 W1/W2 桥接正常）；进入 Settings → Advanced → Export JSON 成功保存到 `下载/Hailuo`（证明 R8 下 W3 正常）；日志无 FATAL / 未捕获异常。
 - **CI / 文档**：新增 `.github/workflows/android.yml`（push/PR 跑单测+lint+debug APK；`v*` tag 解码 Secrets 构建签名 release、生成 `.sha256` 与 `mapping.txt` 并发布 GitHub Release）；新增 `docs/release.md`、`docs/PRIVACY.md`；README/PLAN 同步。本仓库目前尚未配置 GitHub remote，工作流需推送后才实际运行。
-- **仍未完成**：真机语音/扫码/国产 ROM 验证；TOTP 真实账号回归；历史 DM 身份修复后私信加密发送回归；Phase 4 之后如要上架应用商店另评估合规材料。
+- **仍未完成**：真机语音/扫码/国产 ROM 验证；TOTP 真实账号回归；Phase 4 之后如要上架应用商店另评估合规材料。（测试节点私信身份已对齐并完成双向加密收发回归，见 §7.2。）
