@@ -25,7 +25,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,7 +34,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -77,7 +75,7 @@ private data class PendingWebPermission(
  * WebView 容器：
  * - 只允许当前节点 origin 留在 WebView 内，其他链接交给系统浏览器
  * - 文件选择、麦克风/摄像头权限通过原生权限流程处理
- * - HTTPS 证书错误一律拒绝；根页面返回键弹出原生菜单
+ * - HTTPS 证书错误一律拒绝；根页面返回键触发网页自带的「退出登录」入口，无退出入口时回退原生退出
  * - 通过 HailuoAppBridge 向当前节点页面提供 Keystore 登录态（W2 保持登录 / W3 Blob 保存）
  * - 新版登录流程：首屏只填节点网址；用户名/密码/TOTP 只在节点网页端登录页输入一次
  */
@@ -97,7 +95,6 @@ fun WebScreen(
     var pageReady by remember { mutableStateOf(false) }
     var paintPollToken by remember { mutableIntStateOf(0) }
     var loadError by remember { mutableStateOf<String?>(null) }
-    var showRootMenu by remember { mutableStateOf(false) }
     // 当前是否已进入已登录主页；未进入主页时在网页登录页左上角显示原生退出入口。
     var authCompleted by remember { mutableStateOf(false) }
 
@@ -167,10 +164,18 @@ fun WebScreen(
 
     BackHandler(enabled = true) {
         val webView = holder.webView
-        if (webView != null && webView.canGoBack()) {
-            webView.goBack()
-        } else {
-            showRootMenu = true
+        when {
+            webView == null -> onSwitchNode()
+            // 同源页面/弹窗历史：先交给 WebView 后退
+            webView.canGoBack() -> webView.goBack()
+            // 加载中、加载失败或网页登录页：没有可退出的登录态，与页面上的原生「退出」一致，回节点输入页
+            !pageReady || loadError != null -> onSwitchNode()
+            // 已登录根页面：与网页右上角「退出」一致，复用网页退出确认 → 清本机登录态/缓存 → 回登录页
+            else -> webView.evaluateJavascript(TRIGGER_WEB_LOGOUT_JS) { raw ->
+                val result = raw?.trim()?.removeSurrounding("\"") ?: ""
+                // 网页没有自带退出入口（旧节点/无导航页面）时，退回原生退出，避免返回键无响应
+                if (result != "clicked" && result != "dismissed") onSwitchNode()
+            }
         }
     }
 
@@ -376,34 +381,6 @@ fun WebScreen(
         }
     }
 
-    if (showRootMenu) {
-        AlertDialog(
-            onDismissRequest = { showRootMenu = false },
-            title = { Text("海螺节点") },
-            text = { Text(origin) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showRootMenu = false
-                    holder.webView?.reload()
-                }) {
-                    Text("刷新页面")
-                }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        showRootMenu = false
-                        onSwitchNode()
-                    }) {
-                        Text("切换节点")
-                    }
-                    TextButton(onClick = { showRootMenu = false }) {
-                        Text("取消")
-                    }
-                }
-            },
-        )
-    }
 }
 
 /** true 表示由 App 拦截并处理，WebView 不再加载该地址。 */
@@ -431,6 +408,21 @@ private fun openExternally(context: Context, uri: Uri) {
         // 没有可处理该链接的应用：留在当前页面，不崩溃。
     }
 }
+
+/**
+ * 已登录根页面按系统返回键时，点击网页自带的「退出」按钮（移动端顶栏 / 桌面侧栏），
+ * 复用网页同一套退出确认弹窗与退出清理（清 JWT、原生保持登录会话、本地库后回登录页）。
+ * - 退出确认弹窗已打开：再按返回等同取消（网页弹窗监听 Escape），只关闭弹窗；
+ * - 找不到退出按钮（网页登录页/旧节点无导航）：返回 not-found，由原生回退到节点输入页。
+ */
+private const val TRIGGER_WEB_LOGOUT_JS = "(function(){try{" +
+    "var openDialog=document.getElementById('logout-confirm-title');" +
+    "if(openDialog){window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return 'dismissed';}" +
+    "var btn=document.querySelector('nav[aria-label=\"移动端顶栏\"] button')" +
+    "||document.querySelector('aside[aria-label=\"主导航\"] button[aria-label]');" +
+    "if(!btn||btn.disabled)return 'not-found';" +
+    "btn.click();return 'clicked';" +
+    "}catch(e){return 'error';}})()"
 
 /**
  * 判断 WebView 的登录/首屏阶段：

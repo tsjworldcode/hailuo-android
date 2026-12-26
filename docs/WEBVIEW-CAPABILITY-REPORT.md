@@ -30,7 +30,7 @@
 | 节点地址无协议自动补 `https://`、仅 HTTPS、规范化根 origin | ✅ 通过 | 纯 Kotlin 单元测试 9/9（含拒绝 `http://`、内嵌账号密码、忽略路径等） |
 | 文件选择 `<input type=file accept="image/*,video/*" multiple>` | ✅ 通过 | 打开系统 Photo Picker；取消后可再次打开；选中测试图片后页面收到 `image/png`、147284 bytes |
 | localStorage / sessionStorage / IndexedDB | ✅ 通过 | 测试页实测三者读写成功（`IndexedDB=ok`） |
-| 同源导航与返回键 | ✅ 通过 | 同源第二页留在 WebView 内；系统返回键回到上一页；根页面返回键弹出原生「切换节点 / 刷新页面」菜单 |
+| 同源导航与返回键 | ✅ 通过 | 同源第二页留在 WebView 内；系统返回键回到上一页；已登录根页面返回改为触发网页「退出」入口（v1.0.4 后调整，见 §13） |
 | 外部链接 | ✅ 通过 | `target="_blank"` 外链被 `shouldOverrideUrlLoading` 拦截并交给系统 Chrome；App 内 WebView 不加载外域 |
 | 麦克风运行时权限 / `onPermissionRequest` | ✅ 权限链路通过 | `getUserMedia({audio:true})` 触发系统「允许海螺录音」权限弹窗；授权后到达音频采集阶段 |
 | `getUserMedia` 实际采音 / 语音通话 | ⚠️ 模拟器不可验证 | 权限链路正常，但模拟器返回 `NotReadableError: Could not start audio source`（无可用宿主音频输入；带/不带 `-no-audio` 均如此）；需真机验证真实采音与通话质量 |
@@ -219,3 +219,16 @@ adb.exe shell am start -n io.github.tsjworldcode.hailuome/.MainActivity
    - 保持登录关闭：强杀重开回到原生首屏（不保存 JWT；下次进入网页登录页用户名由网页预填）。
    - 退出登录后回到网页登录页，用户名自动预填、保持登录开关保留上次选择。
    - 验证：Android `:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleDebug`、`:app:assembleRelease` 成功；web `typecheck` 0 error、build 成功、`test-site-auth-gate-logic` 39/0、`test-i18n-key-parity` 62/0。
+
+## 13. 根页面返回键改为退出登录（2026-12-26）
+
+用户反馈：登录后的首页按手机系统返回键弹出「海螺节点」原生菜单（切换节点 / 取消 / 刷新页面）不合理，应与 App 内「退出」一致，执行退出操作。确认口径为与网页右上角「退出」一致（退出登录）。
+
+- `WebScreen.kt` 移除根页面返回键触发的「海螺节点」原生菜单与 `showRootMenu` 状态。
+- `BackHandler` 新顺序：
+  1. WebView 可后退 → `goBack()`（同源历史/弹窗历史优先）；
+  2. 未绘制完成、加载失败或网页登录页 → `onSwitchNode()` 回节点输入页（与加载页/登录页原生「退出」一致）；
+  3. 已登录根页面 → `evaluateJavascript` 点击网页自带退出按钮（移动端顶栏 `nav[aria-label="移动端顶栏"] button`，桌面侧栏 `aside[aria-label="主导航"] button[aria-label]`），复用网页同一套 `LogoutConfirmDialog` → `logoutOwnerAndReload()`：清 JWT、经桥接 `sessionClear` 清 Keystore 保持登录会话、清本地库并回登录页。
+  4. 退出确认弹窗已打开时再按返回 → 向网页派发 `Escape` 取消弹窗；找不到退出按钮（旧节点无导航）→ 回退 `onSwitchNode()`，避免返回键无响应。
+- 不改网页端、不新增桥接协议；兼容已部署测试节点 Pages `1.1.26122515.22`。注意：该方案依赖网页退出按钮所在导航容器的 `aria-label` 结构，网页端若重构 `NavBar.astro` / `LeftNav.astro` 需同步选择器。
+- 验证：`:app:testDebugUnitTest`、`:app:assembleDebug` 通过（本机 JDK 21 + Android SDK）；本次未启动模拟器做真机/模拟器点击回归。
