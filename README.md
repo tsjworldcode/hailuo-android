@@ -1,7 +1,12 @@
 # 海螺安卓客户端（hailuo-android）
 
-面向 Android 的海螺节点客户端：一个通用 App，打开后输入自己的海螺节点网页地址、站主用户名和密码即可登录；登录后由 Android 系统 WebView 加载该节点的网页端，界面与后续操作与网页端保持一致。
+[![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](./LICENSE)
+[![Latest Release](https://img.shields.io/github/v/release/tsjworldcode/hailuo-android?label=release&color=green)](https://github.com/tsjworldcode/hailuo-android/releases/latest)
+[![APK Download](https://img.shields.io/badge/APK-download-brightgreen.svg)](https://github.com/tsjworldcode/hailuo-android/releases/latest)
 
+面向 Android 的海螺节点客户端：一个通用 App，打开后输入自己的海螺节点网页地址即可进入节点网页登录页（用户名、密码、TOTP 只在网页端输入，App 不保存凭据）；登录后由 Android 系统 WebView 加载该节点的网页端，界面与后续操作与网页端保持一致。
+
+- **下载安装**：[GitHub Releases](https://github.com/tsjworldcode/hailuo-android/releases/latest) 下载最新签名 APK（`hailuo-android-v<版本>.apk`，当前最新 `v1.0.4`）
 - **包名（applicationId）**：`io.github.tsjworldcode.hailuome`（已定；显示名「海螺」）
 - **最低 Android 版本**：Android 10（`minSdk 29`，覆盖约 94% 活跃设备）
 - **当前阶段**：Phase 0–4 已完成（v1.0.4 首屏界面统一：原生首屏改用与登录加载页同源的品牌化布局，加上节点地址输入与「进入节点登录」，去掉独立白卡样式；v1.0.3 已实现原生只填节点网址、网页端一次登录、网页登录页保持登录 24 小时开关与窄屏样式打磨，App 不保存密码；测试节点 `5da477` 与对端 `04c0c5` 已对齐私信身份并验证双向加密私信收发）；剩余真机补验语音/扫码与 TOTP 真实账号回归
@@ -36,4 +41,8 @@
 
 ## 许可
 
-本项目以 **AGPL-3.0-only** 开源，全文见 [LICENSE](./LICENSE)。修改、分发或以网络服务方式提供本项目时，请遵守 AGPL-3.0 的源码与许可声明要求。
+本项目以 **AGPL-3.0-only** 开源，全文见 [LICENSE](./LICENSE) 与 [NOTICE](./NOTICE)。
+
+- 个人安装、修改、商用都可以，但必须遵守 AGPL。
+- 把修改版作为网络服务提供时，要向该服务的用户提供对应源码（AGPL §13）。
+- 闭源分发、闭源托管服务或嵌入闭源商业产品，需要单独取得[商业授权](./COMMERCIAL_LICENSE.md)。
