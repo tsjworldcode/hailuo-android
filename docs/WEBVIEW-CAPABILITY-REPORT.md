@@ -227,8 +227,19 @@ adb.exe shell am start -n io.github.tsjworldcode.hailuome/.MainActivity
 - `WebScreen.kt` 移除根页面返回键触发的「海螺节点」原生菜单与 `showRootMenu` 状态。
 - `BackHandler` 新顺序：
   1. WebView 可后退 → `goBack()`（同源历史/弹窗历史优先）；
-  2. 未绘制完成、加载失败或网页登录页 → `onSwitchNode()` 回节点输入页（与加载页/登录页原生「退出」一致）；
+  2. 未绘制完成或加载失败 → `onSwitchNode()` 回节点输入页（与加载页「退出」/错误页「返回节点页」一致）；
   3. 已登录根页面 → `evaluateJavascript` 点击网页自带退出按钮（移动端顶栏 `nav[aria-label="移动端顶栏"] button`，桌面侧栏 `aside[aria-label="主导航"] button[aria-label]`），复用网页同一套 `LogoutConfirmDialog` → `logoutOwnerAndReload()`：清 JWT、经桥接 `sessionClear` 清 Keystore 保持登录会话、清本地库并回登录页。
-  4. 退出确认弹窗已打开时再按返回 → 向网页派发 `Escape` 取消弹窗；找不到退出按钮（旧节点无导航）→ 回退 `onSwitchNode()`，避免返回键无响应。
+  4. 退出确认弹窗已打开时再按返回 → 向网页派发 `Escape` 取消弹窗；找不到退出按钮（网页登录页/旧节点无导航）→ 直接退出 App（v1.0.6 调整，见 §14）。
 - 不改网页端、不新增桥接协议；兼容已部署测试节点 Pages `1.1.26122515.22`。注意：该方案依赖网页退出按钮所在导航容器的 `aria-label` 结构，网页端若重构 `NavBar.astro` / `LeftNav.astro` 需同步选择器。
 - 验证：`:app:testDebugUnitTest`、`:app:assembleDebug` 通过（本机 JDK 21 + Android SDK）；本次未启动模拟器做真机/模拟器点击回归。
+
+## 14. 网页登录页退出直接关闭 App（v1.0.6，2026-12-26）
+
+用户反馈：在网页登录页点左上角原生「退出」会回到节点输入页，还要再按一次退出才能关 App，退出需要好几步；要求在登录页点「退出」直接关闭 App，不再回节点输入页。
+
+- `WebScreen.kt` 新增 `exitApp()` → `(context as? Activity)?.finish()`。
+- 网页登录页左上角原生「退出」胶囊 `onClick` 由 `onSwitchNode` 改为 `exitApp()`。
+- 系统返回键在已登录根页面/网页登录页均先执行 `TRIGGER_WEB_LOGOUT_JS`：已登录页命中退出按钮（弹确认框），网页登录页等找不到退出入口的页面直接 `exitApp()`；加载中/加载失败仍回节点输入页。
+- 保留已登录根页面「返回 = 退出登录确认」不变（v1.0.5 口径）；退出登录回到登录页后，再按返回或点「退出」即直接关闭 App。
+- 验证：`:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleRelease` 通过（本机 JDK 21 + Android SDK）；release 包 2,441,080 字节、`apksigner` 验证通过；未在模拟器做点击回归。
+- 同期测试节点 `5da477` 登录页显示「节点尚未初始化站主凭证」的原因不是本 App 或海螺节点代码回归：该节点账号 UTC 当日 D1 rowsRead 已达 5,290,476（超 Free 5,000,000/天），`isOwnerCredentialsEmpty` 在 D1 读取失败时按空表处理返回 `NO_CREDENTIALS`；当天 00:00–11:00 UTC 读到约 5M 后限流，图形展示从 11:00 UTC 起骤降；v1.0.6 发布时该节点刚部署 D1-READ-WASTE-1 修复（13:30 UTC），14:00 UTC 仅 132 行读，待 UTC 00:00 额度重置后恢复，若仍异常再查 Worker A 绑定与 D1。

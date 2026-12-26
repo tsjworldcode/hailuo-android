@@ -198,7 +198,7 @@
 - **返回键/手势**：`OnBackPressedDispatcher`：
   - 在同源页面历史栈内 → `goBack()`；
   - 在 WebView 已登录根页面 → 触发网页自带「退出」入口（与点击网页右上角「退出」一致：退出确认弹窗 → 清 JWT、原生保持登录会话与本地缓存 → 回登录页）；退出确认弹窗已打开时返回等同取消；
-  - 加载中 / 加载失败 / 网页登录页的根页面 → 回节点输入页（与原生「退出」一致）；网页无退出入口时同样回退到节点输入页；
+  - 加载中 / 加载失败根页面 → 回节点输入页（与原生「退出 / 返回节点页」一致）；网页登录页点「退出」或按返回直接关闭 App（v1.0.6）；网页无退出入口时同样直接关闭 App；
   - 节点输入页按返回退出 App。
   - 网页内弹窗/灯箱若使用 DOM 覆盖层而非历史栈，返回键可能直接触发根页逻辑；Phase 3 真机逐项验证图片灯箱、群成员抽屉、确认对话框的返回行为。
 - **键盘/安全区/深色**：edge-to-edge 适配状态栏/导航栏/IME insets；网页已有暗色模式 `hailuo:theme` 与三态主题，App 原生界面跟随系统深浅色；WebView 背景色与页面 `theme-color` 对齐避免闪白。
@@ -587,3 +587,4 @@ adb devices
 | v2.4 | 2026-12-26 | 开源许可与仓库展示：新增 `LICENSE`（AGPL-3.0-only，与 `hailuome` / `hailuo-node-cf` 一致）并在 README 增加「许可」说明；GitHub 仓库补全项目简介与 Topics（`android`、`kotlin`、`jetpack-compose`、`webview`、`hailuo` 等） |
 | v2.5 | 2026-12-26 | 双授权与下载入口：参照 `hailuome` 新增 `COMMERCIAL_LICENSE.md` 与 `NOTICE`，README 许可章节明确 AGPL-3.0-only + 商业授权双授权；README 顶部增加 License / Latest Release / APK Download 徽章与最新 Release APK 下载入口 |
 | v2.6 | 2026-12-26 | 发布 App v1.0.5（`versionCode 6`）：包含根页面返回键改为退出登录；本机 `:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleRelease` 通过，release 包 2,441,080 字节、`apksigner` 验证通过；推送 `v1.0.5` tag 触发 Actions 出包 |
+| v2.7 | 2026-12-26 | 发布 App v1.0.6（`versionCode 7`）：网页登录页的原生「退出」按钮与系统返回键改为直接关闭 App（不再回节点输入页）；本机单测、lint、release 构建通过（2,441,080 字节）；推送 `v1.0.6` tag 触发 Actions 出包 |
