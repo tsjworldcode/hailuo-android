@@ -373,7 +373,7 @@ adb devices
 - **Phase 3 核心已完成（2026-12-25）**：W3 Blob 原生分块保存（128KB/base64，50MB 上限，写入系统 `下载/Hailuo`，后台执行，Toast 提示）实测保存 54 字节测试文件成功；`DmBackupPanel` / `LocalDataPanel` / `PrivateNotes` / `NodeMigratePanel` 5 处全部接入；设置页顶部 Tab 为可横向滚动 chip（非截断缺陷）。
 - **Phase 4 已完成（2026-12-25）**：生成仓库外 release keystore（RSA 4096，CN=Hailuo，证书 SHA-256 `c8873b…88cf`，不入库）；`app/build.gradle.kts` 接入签名配置与本机/CI 注入，release 开启 R8 + 资源压缩，`proguard-rules.pro` 保留 `HailuoAppBridge`；签名 release APK `1.0.0 (1)` 约 2.35 MB，`apksigner verify` 通过 v2 签名；Android 16 模拟器安装 release 包实测自动登录、强杀冷启动恢复、设置页「Export JSON」保存到 `下载/Hailuo` 均通过；`:app:lintDebug` 成功、单测 9/9；新增 `.github/workflows/android.yml`（tag 自动签名出包 + `.sha256` + mapping + GitHub Release）与 `docs/release.md`、`docs/PRIVACY.md`。
 - **桌面浏览器对照与身份对齐（2026-12-25）**：Windows Chrome headless 同账号在首页 35s 无 DM 报错，进入 `/messages/` 后同样复现 `[dm] … OperationError`（约 38s 177 条）与 `??` 预览 → 确认为测试节点历史私信/DM 身份不匹配，不是 App/WebView 问题；随后在测试节点 `5da477` 与对端 `04c0c5` 分别重新生成私信身份并完成双浏览器双向加密私信收发验收（见 `docs/WEBVIEW-CAPABILITY-REPORT.md` §7.2），历史旧消息按 E2EE 设计不可恢复。
-- **待补/转入后续**：真机补验语音采音/通话音频路由、扫码、国产 ROM WebView（暂无真机）；TOTP 真实账号自动填充回归（测试账号未开启 2FA）；如需上架应用商店另行准备合规材料。GitHub 远程私有仓库与 `v1.0.0` tag 出包已完成（见 `docs/release.md`）。
+- **待补/转入后续**：真机补验语音采音/通话音频路由、扫码、国产 ROM WebView（暂无真机）；TOTP 真实账号自动填充回归（测试账号未开启 2FA）；如需上架应用商店另行准备合规材料。GitHub 远程仓库（2026-12-26 已设为公开）与 `v1.0.0` tag 出包已完成（见 `docs/release.md`）。
 
 ### Phase 0 — 环境与可行性验证（1–2 人天）
 
@@ -583,3 +583,4 @@ adb devices
 | v2.0 | 2026-12-25 | 登录流程重构（App v1.0.3 / `4`）：① 原生首屏只保留节点网址 + 最近节点 + 退出；用户名/密码/TOTP 只在节点网页登录页输入一次；App 不保存密码；② 停用新版 W1 自动填充（旧网页 W1 调用返回 null 兼容降级）；③ 网页登录页新增 App 内「保持登录 24 小时」开关（`rememberLoginChoice` 特性），`HailuoAppBridge` 用 SharedPreferences 持久化偏好并决定是否写入 Keystore JWT；④ 网页登录页窄屏品牌卡片打磨（隐藏移动端部署状态、圆角主按钮、紧凑间距）并在网页登录页左上角提供原生退出胶囊；测试节点 Pages `1.1.26122515.22`，模拟器实测登录一次 / 强杀恢复 / 关闭保持登录回首屏 |
 | v2.1 | 2026-12-26 | 首屏界面统一（App v1.0.4 / `5`）：按用户反馈去掉独立白卡首屏，`NodeSetupScreen` 改用与 `NodeLoadingOverlay` 同源的蓝紫渐变 + 大号海螺图标 + 居中标题 + 品牌卡片布局，卡片内放节点地址输入与「进入节点登录」按钮，保留最近节点与右上角退出；加载页与首屏无缝衔接，模拟器验证通过 |
 | v2.2 | 2026-12-26 | 根页面返回键改为退出登录：登录后首页按系统返回键不再弹「海螺节点」原生菜单，而是触发网页自带「退出」入口（复用退出确认弹窗、清 JWT/保持登录会话/本地缓存并回登录页）；退出确认弹窗已打开时再按返回等同取消；加载中/加载失败/网页登录页按返回回节点输入页；`:app:testDebugUnitTest` 与 `:app:assembleDebug` 通过 |
+| v2.3 | 2026-12-26 | 仓库公开与生态互链：`tsjworldcode/hailuo-android` 由私有改为公开（公开前已确认仓库无签名密钥/Token/密码入库）；`hailuome` 中英文 README 首部增加官方安卓客户端 `hailuo-android` 链接；本仓库 README/PLAN 同步公开状态 |

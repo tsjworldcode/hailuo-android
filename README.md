@@ -7,7 +7,7 @@
 - **当前阶段**：Phase 0–4 已完成（v1.0.4 首屏界面统一：原生首屏改用与登录加载页同源的品牌化布局，加上节点地址输入与「进入节点登录」，去掉独立白卡样式；v1.0.3 已实现原生只填节点网址、网页端一次登录、网页登录页保持登录 24 小时开关与窄屏样式打磨，App 不保存密码；测试节点 `5da477` 与对端 `04c0c5` 已对齐私信身份并验证双向加密私信收发）；剩余真机补验语音/扫码与 TOTP 真实账号回归
 - **签名与发布**：release 签名密钥在仓库外 `E:\android-toolchain\keys\`（不入库，需离线备份）；签名 APK 位于 `app/build/outputs/apk/release/app-release.apk`；详见 [docs/release.md](docs/release.md)、[docs/PRIVACY.md](docs/PRIVACY.md)
 - **桥接协议**：`window.hailuoAndroidBridge`（W1 新版已停用/保留旧网页兼容空响应、W2 保持登录 24 小时 + 网页登录页开关、W3 文件保存）；测试节点 Pages 版本 `1.1.26122515.22`
-- **远程仓库**：私有仓库 `https://github.com/tsjworldcode/hailuo-android`（计划验证通过后再公开）；Actions 4 个签名 Secrets 已配置，推送 `v*` tag 自动出签名包与 Release
+- **远程仓库**：公开仓库 [hailuo-android](https://github.com/tsjworldcode/hailuo-android)（2026-12-26 已公开）；Actions 4 个签名 Secrets 已配置，推送 `v*` tag 自动出签名包与 Release
 - **已知待办**：真机补验语音采音/通话与扫码；TOTP 真实账号回归
 - **技术栈**：Kotlin 2.3.21 + Jetpack Compose + AGP 8.13.2 / Gradle 8.14.3；compileSdk/targetSdk 36，minSdk 29
 - **测试方式**：先使用 Android 模拟器（`hailuo_api36` / `hailuo_api29`），无真机；实测报告见 [docs/WEBVIEW-CAPABILITY-REPORT.md](docs/WEBVIEW-CAPABILITY-REPORT.md)
