@@ -33,3 +33,7 @@
 | Phase 4 | 签名 release APK、CI、发布说明 | 2–3 人天 |
 
 > 详细任务、验收标准、风险与待确认事项见 [docs/PLAN.md](docs/PLAN.md)。
+
+## 许可
+
+本项目以 **AGPL-3.0-only** 开源，全文见 [LICENSE](./LICENSE)。修改、分发或以网络服务方式提供本项目时，请遵守 AGPL-3.0 的源码与许可声明要求。

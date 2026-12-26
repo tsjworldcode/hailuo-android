@@ -584,3 +584,4 @@ adb devices
 | v2.1 | 2026-12-26 | 首屏界面统一（App v1.0.4 / `5`）：按用户反馈去掉独立白卡首屏，`NodeSetupScreen` 改用与 `NodeLoadingOverlay` 同源的蓝紫渐变 + 大号海螺图标 + 居中标题 + 品牌卡片布局，卡片内放节点地址输入与「进入节点登录」按钮，保留最近节点与右上角退出；加载页与首屏无缝衔接，模拟器验证通过 |
 | v2.2 | 2026-12-26 | 根页面返回键改为退出登录：登录后首页按系统返回键不再弹「海螺节点」原生菜单，而是触发网页自带「退出」入口（复用退出确认弹窗、清 JWT/保持登录会话/本地缓存并回登录页）；退出确认弹窗已打开时再按返回等同取消；加载中/加载失败/网页登录页按返回回节点输入页；`:app:testDebugUnitTest` 与 `:app:assembleDebug` 通过 |
 | v2.3 | 2026-12-26 | 仓库公开与生态互链：`tsjworldcode/hailuo-android` 由私有改为公开（公开前已确认仓库无签名密钥/Token/密码入库）；`hailuome` 中英文 README 首部增加官方安卓客户端 `hailuo-android` 链接；本仓库 README/PLAN 同步公开状态 |
+| v2.4 | 2026-12-26 | 开源许可与仓库展示：新增 `LICENSE`（AGPL-3.0-only，与 `hailuome` / `hailuo-node-cf` 一致）并在 README 增加「许可」说明；GitHub 仓库补全项目简介与 Topics（`android`、`kotlin`、`jetpack-compose`、`webview`、`hailuo` 等） |
