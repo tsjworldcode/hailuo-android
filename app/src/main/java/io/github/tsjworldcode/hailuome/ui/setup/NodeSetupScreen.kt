@@ -3,7 +3,10 @@ package io.github.tsjworldcode.hailuome.ui.setup
 import android.app.Activity
 import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +14,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -37,11 +41,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.tsjworldcode.hailuome.R
@@ -51,9 +57,9 @@ import io.github.tsjworldcode.hailuome.data.WebOrigin
 import io.github.tsjworldcode.hailuome.web.WebViewVersionPolicy
 
 /**
- * 首屏：只填写节点网页端地址。
- * 用户点击后进入节点网页登录页，用户名、密码与 TOTP 只在节点网页端输入一次；
- * App 本身不收集、不保存密码，仅通过 Android Keystore 保存「保持登录 24 小时」的 JWT。
+ * 首屏：与登录加载页同源的品牌化入口页面。
+ * 只填写节点网页端地址；点击进入节点网页登录页，用户名/密码/TOTP 只在网页端输入一次。
+ * App 不收集、不保存密码，仅通过 Android Keystore 保存「保持登录 24 小时」的 JWT。
  */
 @Composable
 fun NodeSetupScreen(
@@ -84,190 +90,210 @@ fun NodeSetupScreen(
         }
     }
 
+    val colorScheme = MaterialTheme.colorScheme
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = MaterialTheme.colorScheme.primary,
-        unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
-        focusedLabelColor = MaterialTheme.colorScheme.primary,
-        unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        cursorColor = MaterialTheme.colorScheme.primary,
-        focusedContainerColor = MaterialTheme.colorScheme.surface,
-        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+        focusedBorderColor = colorScheme.primary,
+        unfocusedBorderColor = colorScheme.onSurface.copy(alpha = 0.18f),
+        focusedLabelColor = colorScheme.primary,
+        unfocusedLabelColor = colorScheme.onSurfaceVariant,
+        cursorColor = colorScheme.primary,
+        focusedContainerColor = colorScheme.surface,
+        unfocusedContainerColor = colorScheme.surface,
     )
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
+    Surface(modifier = Modifier.fillMaxSize(), color = colorScheme.background) {
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 10.dp),
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            colorScheme.background,
+                            colorScheme.primary.copy(alpha = 0.07f),
+                            colorScheme.background,
+                        ),
+                    ),
+                ),
         ) {
-            // 顶栏：品牌标识 + 退出（首屏无系统返回栈时仍可主动关闭 App）
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = { (context as? Activity)?.finish() }) {
+                        Text("退出")
+                    }
+                }
+
+                Spacer(Modifier.height(18.dp))
                 Image(
                     painter = painterResource(R.drawable.ic_hailuo_logo),
-                    contentDescription = null,
-                    modifier = Modifier.size(38.dp),
+                    contentDescription = "海螺",
+                    modifier = Modifier.size(86.dp),
                 )
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.height(18.dp))
                 Text(
                     text = "海螺",
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = colorScheme.primary,
                 )
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { (context as? Activity)?.finish() }) {
-                    Text("退出")
-                }
-            }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "打开你的海螺节点",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colorScheme.onBackground,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "输入节点地址，进入节点自己的登录页完成登录",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(24.dp))
 
-            Spacer(Modifier.height(18.dp))
-            Text(
-                text = "打开你的海螺节点",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "填写节点网页端地址，下一步在节点自己的登录页完成登录。App 不保存密码，保持登录由节点页面控制。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(20.dp))
-
-            if (!webViewSupported) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.errorContainer,
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = "系统 WebView 版本过旧",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        val detected = webViewInfo.versionName ?: "未检测到"
-                        Text(
-                            text = "检测到 WebView 版本：$detected。海螺网页端至少需要 WebView 主版本 ${WebViewVersionPolicy.MIN_MAJOR_VERSION}。请到应用商店或系统更新里更新 Android System WebView / Chrome 后重新打开 App。",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(20.dp))
-            } else {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 1.dp,
-                    shadowElevation = 2.dp,
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        OutlinedTextField(
-                            value = input,
-                            onValueChange = {
-                                input = it
-                                error = null
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("节点网址") },
-                            placeholder = { Text("https://你的节点.pages.dev") },
-                            supportingText = { Text("节点网页端地址，仅支持 HTTPS") },
-                            isError = error != null,
-                            singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
-                            colors = fieldColors,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Uri,
-                                imeAction = ImeAction.Go,
-                            ),
-                            keyboardActions = KeyboardActions(onGo = { submit() }),
-                        )
-                        error?.let { message ->
-                            Spacer(Modifier.height(4.dp))
+                if (!webViewSupported) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        color = colorScheme.errorContainer,
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
                             Text(
-                                text = message,
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        Button(
-                            onClick = { submit() },
-                            enabled = input.isNotBlank(),
-                            modifier = Modifier.fillMaxWidth().height(54.dp),
-                            shape = RoundedCornerShape(28.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                            ),
-                        ) {
-                            Text(
-                                text = "进入节点登录",
+                                text = "系统 WebView 版本过旧",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
+                                color = colorScheme.onErrorContainer,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            val detected = webViewInfo.versionName ?: "未检测到"
+                            Text(
+                                text = "检测到 WebView 版本：$detected。海螺网页端至少需要 WebView 主版本 ${WebViewVersionPolicy.MIN_MAJOR_VERSION}。请到应用商店或系统更新里更新 Android System WebView / Chrome 后重新打开 App。",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colorScheme.onErrorContainer,
                             )
                         }
                     }
-                }
-
-                if (recentNodes.isNotEmpty()) {
-                    Spacer(Modifier.height(20.dp))
-                    Text(
-                        text = "最近使用",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    recentNodes.forEach { recent ->
-                        Surface(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            tonalElevation = 1.dp,
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        input = recent.origin
-                                        error = null
-                                    }
-                                    .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                } else {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(24.dp),
+                        color = colorScheme.surface,
+                        tonalElevation = 1.dp,
+                        shadowElevation = 2.dp,
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            OutlinedTextField(
+                                value = input,
+                                onValueChange = {
+                                    input = it
+                                    error = null
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("节点网址") },
+                                placeholder = { Text("https://你的节点.pages.dev") },
+                                supportingText = { Text("节点网页端地址，仅支持 HTTPS") },
+                                isError = error != null,
+                                singleLine = true,
+                                shape = RoundedCornerShape(16.dp),
+                                colors = fieldColors,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Uri,
+                                    imeAction = ImeAction.Go,
+                                ),
+                                keyboardActions = KeyboardActions(onGo = { submit() }),
+                            )
+                            error?.let { message ->
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = message,
+                                    color = colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Button(
+                                onClick = { submit() },
+                                enabled = input.isNotBlank(),
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                                shape = RoundedCornerShape(26.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = colorScheme.primary,
+                                    contentColor = colorScheme.onPrimary,
+                                ),
                             ) {
                                 Text(
-                                    text = recent.origin.removePrefix("https://").removePrefix("http://"),
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.bodyLarge,
+                                    text = "进入节点登录",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
                                 )
-                                Spacer(Modifier.width(4.dp))
-                                TextButton(onClick = { onRemoveRecent(recent.origin) }) {
-                                    Text("移除")
+                            }
+                        }
+                    }
+
+                    if (recentNodes.isNotEmpty()) {
+                        Spacer(Modifier.height(18.dp))
+                        Text(
+                            text = "最近使用",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        recentNodes.forEach { recent ->
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                color = colorScheme.surface.copy(alpha = 0.9f),
+                                tonalElevation = 1.dp,
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            input = recent.origin
+                                            error = null
+                                        }
+                                        .padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = recent.origin.removePrefix("https://").removePrefix("http://"),
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    TextButton(onClick = { onRemoveRecent(recent.origin) }) {
+                                        Text("移除")
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            Spacer(Modifier.height(18.dp))
-            Text(
-                text = "登录凭据只在当前节点网页内输入并直接提交给节点，不经过 App 首屏保存；开启“保持登录 24 小时”后仅在本机 Keystore 加密保存登录凭证。App 不会上传节点地址或密码到第三方，也不会收集设备信息。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(22.dp))
+                Text(
+                    text = "登录凭据只在节点网页内输入并直接提交给节点\nApp 不保存密码，也不会上传节点地址或设备信息",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(12.dp))
+            }
         }
     }
 }

@@ -188,6 +188,15 @@ adb.exe shell am start -n io.github.tsjworldcode.hailuome/.MainActivity
 
 > 开发过程中排查发现 `authProbeReady` 仍不足够：首次 `bootstrapSession({ silent: shellVisible })` 会因 SSR `authed` 走静默分支，故新增 `authBootstrapping` 并在 `finally` 复位，确保探测期间始终是 `checking`。
 
+## 12. 首屏与加载页统一（App v1.0.4，2026-12-26）
+
+用户反馈 v1.0.3 的原生节点首屏（白底卡片 + 紫色输入框）不好看，希望直接使用登录加载页（`NodeLoadingOverlay`）的视觉作为首屏，并在上面加入节点地址，点击进入。
+
+- `NodeSetupScreen.kt` 重构为与 `NodeLoadingOverlay` 同源布局：蓝紫渐变背景、居中大号海螺图标、「海螺」品牌标题、「打开你的海螺节点」副标题、品牌圆角卡片；卡片内为节点网址输入框与「进入节点登录」主按钮，下方为最近使用节点（可点击填入/移除），右上角保留「退出」。
+- 首屏点击后进入加载页时背景/Logo/标题一致，再从加载页切换到节点网页登录页，不再出现风格割裂的独立白卡页面。
+- 模拟器实测首屏截图确认与加载页风格统一；节点地址输入、最近节点、退出按钮正常。
+- 验证：Android `:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleRelease` 成功；发布 v1.0.4（versionCode 5）。
+
 ## 11. 登录流程重构：原生仅填节点网址 + 网页登录一次（App v1.0.3，2026-12-25）
 
 按用户确认方案实施，App 不保存密码：
