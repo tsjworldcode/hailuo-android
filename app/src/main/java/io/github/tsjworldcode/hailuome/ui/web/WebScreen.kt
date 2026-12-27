@@ -211,8 +211,11 @@ fun WebScreen(
             factory = { viewContext ->
                 val webView = HailuoWebViewFactory.create(viewContext).apply {
                     webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-                            handleNavigation(viewContext, origin, request.url)
+                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                            // 只拦截主框架外链；iframe 子框架（YouTube/Vimeo/Bilibili 视频播放器）必须留在 WebView 内加载
+                            if (!request.isForMainFrame) return false
+                            return handleNavigation(viewContext, origin, request.url)
+                        }
 
                         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                             loading = true

@@ -43,6 +43,8 @@ object HailuoWebViewFactory {
             useWideViewPort = true
             loadWithOverviewMode = true
             cacheMode = WebSettings.LOAD_DEFAULT
+            // 视频卡片是点击后再挂载 iframe/<video autoplay>，允许用户点击后自动播放
+            mediaPlaybackRequiresUserGesture = false
         }
 
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE)) {
