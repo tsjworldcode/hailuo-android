@@ -256,3 +256,17 @@ adb.exe shell am start -n io.github.tsjworldcode.hailuome/.MainActivity
 - `HailuoAppBridge.kt`：构造函数新增 `onPageScrollTop` 回调；`handleMessage` 在 id 校验前处理 `pageScrollTop`（仍经过 main frame + 同 origin 校验，不带 id 不回执，不影响 W1/W2/W3 请求响应协议）。
 - 兼容旧节点：跟踪脚本由 App 注入，无需网页端发版；test 节点 `5da477` 当日上午已恢复（`/auth/login-params` 200）。
 - 验证：`:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleRelease` 通过（本机 JDK 21 + Android SDK）；release 包 2,457,765 字节、`apksigner` 验证通过；未在模拟器做手势点击回归。
+
+## 16. 下拉刷新优先走网页页内刷新（v1.0.8，2026-12-27）
+
+用户接受建议：整页 reload 偏慢，改为网页端给时间线提供页内刷新事件、App 优先走事件，老节点继续回退 `reload()`。
+
+- 网页端（`hailuo-node-cf`）：
+  - `web/src/components/Timeline.tsx` 监听 `window` 的 `hailuo:pull-refresh`：同步 `event.preventDefault()` 接管；只对当前 feed tab 调 `loadFeed({ cursorParam: null, append: false, soft: true })` 重新拉首屏，保留旧列表直到新数据返回；`pullRefreshInFlight` 串行化防重复；已有首屏/翻页加载中则不并发重拉；完成/失败均通知原生收起刷新指示。
+  - `web/src/lib/appBridge.ts` 新增 `notifyPullRefreshDone()`（单向 `postMessage({ type: 'pullRefreshDone' })`，无桥接时空操作，不写日志/不读 localStorage）。
+  - 新增契约测试 `web/scripts/test-timeline-pull-refresh.mjs`（11/0）并注册 `npm run test:timeline-pull-refresh`；`typecheck` 0 error、`web build` 成功。
+- App 端（`hailuo-android`）：
+  - `WebScreen.kt` 下拉监听改为先 `evaluateJavascript(TRIGGER_WEB_PULL_REFRESH_JS)` 派发 `new CustomEvent('hailuo:pull-refresh', { cancelable: true })`：被网页 `preventDefault()`（返回 `handled`）时等待 `pullRefreshDone`；未接管（旧节点/非时间线页面）或异常时回退 `webView.reload()`。
+  - `HailuoAppBridge.kt` 新增 `onPullRefreshDone` 构造回调，在 id 校验前处理单向 `pullRefreshDone` 消息（仍经 main frame + 同 origin 校验，不回执）。
+  - 15 秒超时兜底保持不变；`onPageFinished` 收起刷新指示的逻辑继续覆盖旧节点 reload 路径。
+- 验证：Android `:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleRelease` 通过（release 包 2,457,761 字节、`apksigner` 通过）；网页契约测试与构建通过；未做模拟器手势回归。

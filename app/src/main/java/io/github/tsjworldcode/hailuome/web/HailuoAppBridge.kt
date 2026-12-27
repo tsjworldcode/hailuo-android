@@ -40,6 +40,8 @@ class HailuoAppBridge(
     private val sessionVault: SessionVault,
     /** 网页滚动位置单向上报（下拉刷新判断用）；只接受当前节点主 frame 消息。 */
     private val onPageScrollTop: ((Boolean) -> Unit)? = null,
+    /** 网页页内时间线刷新完成（hailuo:pull-refresh → pullRefreshDone）回调。 */
+    private val onPullRefreshDone: (() -> Unit)? = null,
 ) {
     private val bridgePrefs = context.getSharedPreferences(BRIDGE_PREFS_NAME, Context.MODE_PRIVATE)
     private var rememberLogin: Boolean = bridgePrefs.getBoolean(KEY_REMEMBER_LOGIN, true)
@@ -125,6 +127,11 @@ class HailuoAppBridge(
         // 原生下拉刷新：网页滚动状态单向上报（不带 id、不回执），不参与 W1/W2/W3 请求响应。
         if (type == "pageScrollTop") {
             onPageScrollTop?.invoke(payload?.optBoolean("atTop", false) ?: false)
+            return
+        }
+        // 新版网页页内刷新时间线完成（hailuo:pull-refresh 处理结束）→ 收起原生下拉刷新指示。
+        if (type == "pullRefreshDone") {
+            onPullRefreshDone?.invoke()
             return
         }
 

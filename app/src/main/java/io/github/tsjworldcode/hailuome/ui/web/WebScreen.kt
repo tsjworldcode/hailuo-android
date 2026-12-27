@@ -85,7 +85,7 @@ private data class PendingWebPermission(
  * - 文件选择、麦克风/摄像头权限通过原生权限流程处理
  * - HTTPS 证书错误一律拒绝
  * - 已登录根页面返回键触发网页自带的「退出登录」入口；网页登录页的「退出」/返回键直接退出 App
- * - 已登录页面在顶部下拉刷新：原生 SwipeRefreshLayout 拦截，当前页 reload 刷新时间线
+ * - 已登录页面在顶部下拉刷新：原生 SwipeRefreshLayout 优先请求网页页内刷新时间线，旧节点回退 reload
  * - 通过 HailuoAppBridge 向当前节点页面提供 Keystore 登录态（W2 保持登录 / W3 Blob 保存）
  * - 新版登录流程：首屏只填节点网址；用户名/密码/TOTP 只在节点网页端登录页输入一次
  */
@@ -320,6 +320,7 @@ fun WebScreen(
                         origin = origin,
                         sessionVault = sessionVault,
                         onPageScrollTop = { atTop -> holder.pageAtTop = atTop },
+                        onPullRefreshDone = { stopPullRefresh() },
                     )
                     holder.appBridge = bridge
                     // 冷启动/重进节点：若本机 Keystore 有该节点 JWT，则在文档开始时注入 sessionStorage
@@ -342,7 +343,12 @@ fun WebScreen(
                         }
                         holder.refreshTimeout = timeout
                         refreshLayout.postDelayed(timeout, PULL_REFRESH_TIMEOUT_MS)
-                        current.reload()
+                        // 优先请求新版网页页内刷新（只重新 loadFeed，不整页重载）；
+                        // 网页未取消事件（旧节点/非时间线页面）时回退整页 reload。
+                        current.evaluateJavascript(TRIGGER_WEB_PULL_REFRESH_JS) { raw ->
+                            val result = raw?.trim()?.removeSurrounding("\"") ?: ""
+                            if (result != "handled" && holder.webView === current) current.reload()
+                        }
                     } else {
                         refreshLayout.isRefreshing = false
                     }
@@ -468,8 +474,23 @@ private fun openExternally(context: Context, uri: Uri) {
     }
 }
 
-/** 下拉刷新等待页面加载的兜底时长：超时仍未 onPageFinished 就收起刷新指示。 */
+/** 下拉刷新等待页面加载/网页页内刷新完成的兜底时长：超时仍未结束就收起刷新指示。 */
 private const val PULL_REFRESH_TIMEOUT_MS = 15_000L
+
+/**
+ * 优先请求新版网页页内刷新时间线（只重新 loadFeed，不整页重载）：
+ * 网页监听 window `hailuo:pull-refresh` 并同步 preventDefault 表示接管，完成后经既有桥接上报
+ * `pullRefreshDone`；未接管（旧节点或非时间线页面）返回 unsupported，由原生回退 webView.reload()。
+ */
+private val TRIGGER_WEB_PULL_REFRESH_JS = """
+(function(){
+  try {
+    var event = new CustomEvent('hailuo:pull-refresh', { cancelable: true });
+    var notHandled = window.dispatchEvent(event);
+    return notHandled ? 'unsupported' : 'handled';
+  } catch (e) { return 'error'; }
+})()
+""".trimIndent()
 
 /**
  * 下拉刷新滚动位置跟踪（由 App 在 onPageFinished 注入；不改网页端、不新增依赖）：
