@@ -10,6 +10,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.net.http.SslError
 import android.os.SystemClock
+import android.view.ViewGroup
 import android.webkit.PermissionRequest
 import android.webkit.SslErrorHandler
 import android.webkit.ValueCallback
@@ -54,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import io.github.tsjworldcode.hailuome.data.SessionVault
 import io.github.tsjworldcode.hailuome.web.FileChooserSupport
 import io.github.tsjworldcode.hailuome.web.HailuoAppBridge
@@ -63,6 +65,12 @@ import io.github.tsjworldcode.hailuome.web.OriginPolicy
 private class WebViewHolder {
     var webView: WebView? = null
     var appBridge: HailuoAppBridge? = null
+    var refreshLayout: SwipeRefreshLayout? = null
+    var refreshTimeout: Runnable? = null
+
+    /** 网页时间线是否停在顶部；由注入 JS 的滚动/触摸上报更新，供 SwipeRefreshLayout 判断能否下拉刷新。 */
+    @Volatile
+    var pageAtTop: Boolean = true
 }
 
 private data class PendingWebPermission(
@@ -77,6 +85,7 @@ private data class PendingWebPermission(
  * - 文件选择、麦克风/摄像头权限通过原生权限流程处理
  * - HTTPS 证书错误一律拒绝
  * - 已登录根页面返回键触发网页自带的「退出登录」入口；网页登录页的「退出」/返回键直接退出 App
+ * - 已登录页面在顶部下拉刷新：原生 SwipeRefreshLayout 拦截，当前页 reload 刷新时间线
  * - 通过 HailuoAppBridge 向当前节点页面提供 Keystore 登录态（W2 保持登录 / W3 Blob 保存）
  * - 新版登录流程：首屏只填节点网址；用户名/密码/TOTP 只在节点网页端登录页输入一次
  */
@@ -167,6 +176,12 @@ fun WebScreen(
         (context as? Activity)?.finish()
     }
 
+    fun stopPullRefresh() {
+        holder.refreshTimeout?.let { holder.refreshLayout?.removeCallbacks(it) }
+        holder.refreshTimeout = null
+        holder.refreshLayout?.isRefreshing = false
+    }
+
     BackHandler(enabled = true) {
         val webView = holder.webView
         when {
@@ -194,7 +209,7 @@ fun WebScreen(
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { viewContext ->
-                HailuoWebViewFactory.create(viewContext).apply {
+                val webView = HailuoWebViewFactory.create(viewContext).apply {
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                             handleNavigation(viewContext, origin, request.url)
@@ -202,11 +217,15 @@ fun WebScreen(
                         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                             loading = true
                             loadError = null
+                            holder.pageAtTop = true
                             paintPollToken += 1
                         }
 
                         override fun onPageFinished(view: WebView, url: String?) {
                             loading = false
+                            stopPullRefresh()
+                            // 注入滚动/触摸位置跟踪，供原生判断「是否在顶部」才允许下拉刷新
+                            view.evaluateJavascript(PAGE_SCROLL_TRACKER_JS) {}
                             if (!pageReady) {
                                 pollForPaintedContent(view, paintPollToken, SystemClock.elapsedRealtime())
                             } else {
@@ -223,6 +242,7 @@ fun WebScreen(
                         ) {
                             if (!request.isForMainFrame) return
                             loading = false
+                            stopPullRefresh()
                             paintPollToken += 1
                             loadError = errorMessage(error.errorCode)
                         }
@@ -230,6 +250,7 @@ fun WebScreen(
                         override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
                             handler.cancel()
                             loading = false
+                            stopPullRefresh()
                             paintPollToken += 1
                             loadError = "节点 HTTPS 证书校验失败，已停止加载。"
                         }
@@ -298,23 +319,56 @@ fun WebScreen(
                         context = viewContext.applicationContext,
                         origin = origin,
                         sessionVault = sessionVault,
+                        onPageScrollTop = { atTop -> holder.pageAtTop = atTop },
                     )
                     holder.appBridge = bridge
                     // 冷启动/重进节点：若本机 Keystore 有该节点 JWT，则在文档开始时注入 sessionStorage
                     bridge.attach(this, sessionVault.get(origin))
                     loadUrl(origin)
                 }
+
+                // 原生下拉刷新：已登录且网页滚到顶部才拦截下拉，reload 当前页刷新时间线
+                val refreshLayout = SwipeRefreshLayout(viewContext)
+                refreshLayout.setOnChildScrollUpCallback { _, _ ->
+                    !pageReady || loading || loadError != null || !authCompleted || !holder.pageAtTop
+                }
+                refreshLayout.setOnRefreshListener {
+                    val current = holder.webView
+                    if (current != null && pageReady && !loading && loadError == null) {
+                        holder.pageAtTop = true
+                        holder.refreshTimeout?.let { refreshLayout.removeCallbacks(it) }
+                        val timeout = Runnable {
+                            if (holder.refreshLayout === refreshLayout) refreshLayout.isRefreshing = false
+                        }
+                        holder.refreshTimeout = timeout
+                        refreshLayout.postDelayed(timeout, PULL_REFRESH_TIMEOUT_MS)
+                        current.reload()
+                    } else {
+                        refreshLayout.isRefreshing = false
+                    }
+                }
+                refreshLayout.addView(
+                    webView,
+                    ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+                )
+                holder.refreshLayout = refreshLayout
+                refreshLayout
             },
             onRelease = { view ->
+                val webView = holder.webView
                 holder.webView = null
+                holder.refreshTimeout?.let { holder.refreshLayout?.removeCallbacks(it) }
+                holder.refreshTimeout = null
+                holder.refreshLayout = null
                 holder.appBridge?.close()
                 holder.appBridge = null
                 pendingFileCallback?.onReceiveValue(null)
                 pendingFileCallback = null
                 pendingPermission?.request?.deny()
                 pendingPermission = null
-                view.stopLoading()
-                view.destroy()
+                webView?.stopLoading()
+                webView?.destroy()
+                (view as? ViewGroup)?.removeAllViews()
             },
         )
 
@@ -413,6 +467,85 @@ private fun openExternally(context: Context, uri: Uri) {
         // 没有可处理该链接的应用：留在当前页面，不崩溃。
     }
 }
+
+/** 下拉刷新等待页面加载的兜底时长：超时仍未 onPageFinished 就收起刷新指示。 */
+private const val PULL_REFRESH_TIMEOUT_MS = 15_000L
+
+/**
+ * 下拉刷新滚动位置跟踪（由 App 在 onPageFinished 注入；不改网页端、不新增依赖）：
+ * - 监听任意滚动容器（捕获阶段 scroll，覆盖 main.hailuo-main-scroll 与消息/群聊内嵌滚动列表）
+ *   及 touchstart 落点所在可滚动祖先，滚动后/换页后通过既有 WebMessageListener 单向上报 atTop；
+ * - 原生 SwipeRefreshLayout 用该状态决定「在顶部下拉才刷新、滚动中下拉只滚页面」；
+ * - 兼容 Astro ViewTransitions（astro:after-swap / astro:page-load 后重新上报）。
+ */
+private val PAGE_SCROLL_TRACKER_JS = """
+(function(){
+  try {
+    var bridge = window.hailuoAndroidBridge;
+    if (!bridge || typeof bridge.postMessage !== 'function') return 'no-bridge';
+    if (window.__hailuoScrollTopBound) return 'bound';
+    window.__hailuoScrollTopBound = true;
+    var last = null;
+    function isVertScrollable(el) {
+      if (!el || el.nodeType !== 1) return false;
+      var style = getComputedStyle(el);
+      if (!/(auto|scroll|overlay)/.test(style.overflowY)) return false;
+      return el.scrollHeight > el.clientHeight + 1;
+    }
+    function chainScrolled(el) {
+      var node = el;
+      while (node && node.nodeType === 1 && node !== document.body && node !== document.documentElement) {
+        if (isVertScrollable(node) && node.scrollTop > 1) return true;
+        node = node.parentElement;
+      }
+      return false;
+    }
+    function docScrolled() {
+      var root = document.scrollingElement || document.documentElement;
+      return window.scrollY > 1 || (root && root.scrollTop > 1);
+    }
+    function computeAtTop(el) {
+      try {
+        if (docScrolled()) return false;
+        var main = document.querySelector('main.hailuo-main-scroll');
+        if (main && isVertScrollable(main) && main.scrollTop > 1) return false;
+        if (el && el.nodeType === 1 && chainScrolled(el)) return false;
+        return true;
+      } catch (e) { return true; }
+    }
+    function emit(atTop) {
+      atTop = !!atTop;
+      if (atTop === last) return;
+      last = atTop;
+      try {
+        bridge.postMessage(JSON.stringify({ type: 'pageScrollTop', payload: { atTop: atTop } }));
+      } catch (e) {}
+    }
+    function report(el) { emit(computeAtTop(el)); }
+    document.addEventListener('scroll', function (event) {
+      var target = event.target;
+      report(target && target.nodeType === 1 ? target : null);
+    }, true);
+    document.addEventListener('touchstart', function (event) {
+      var touch = event.touches && event.touches[0];
+      if (!touch || (event.touches && event.touches.length !== 1)) return;
+      var el = null;
+      try { el = document.elementFromPoint(touch.clientX, touch.clientY); } catch (e) {}
+      report(el);
+    }, { capture: true, passive: true });
+    document.addEventListener('astro:after-swap', function () {
+      last = null;
+      setTimeout(function () { report(null); }, 0);
+    });
+    document.addEventListener('astro:page-load', function () {
+      setTimeout(function () { report(null); }, 0);
+    });
+    last = null;
+    report(null);
+    return 'bound';
+  } catch (e) { return 'error'; }
+})()
+""".trimIndent()
 
 /**
  * 已登录根页面按系统返回键时，点击网页自带的「退出」按钮（移动端顶栏 / 桌面侧栏），

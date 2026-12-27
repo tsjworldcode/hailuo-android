@@ -243,3 +243,16 @@ adb.exe shell am start -n io.github.tsjworldcode.hailuome/.MainActivity
 - 保留已登录根页面「返回 = 退出登录确认」不变（v1.0.5 口径）；退出登录回到登录页后，再按返回或点「退出」即直接关闭 App。
 - 验证：`:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleRelease` 通过（本机 JDK 21 + Android SDK）；release 包 2,441,080 字节、`apksigner` 验证通过；未在模拟器做点击回归。
 - 同期测试节点 `5da477` 登录页显示「节点尚未初始化站主凭证」的原因不是本 App 或海螺节点代码回归：该节点账号 UTC 当日 D1 rowsRead 已达 5,290,476（超 Free 5,000,000/天），`isOwnerCredentialsEmpty` 在 D1 读取失败时按空表处理返回 `NO_CREDENTIALS`；当天 00:00–11:00 UTC 读到约 5M 后限流，图形展示从 11:00 UTC 起骤降；v1.0.6 发布时该节点刚部署 D1-READ-WASTE-1 修复（13:30 UTC），14:00 UTC 仅 132 行读，待 UTC 00:00 额度重置后恢复，若仍异常再查 Worker A 绑定与 D1。
+
+## 15. 原生下拉刷新时间线（v1.0.7，2026-12-27）
+
+用户反馈：登录后在手机端时间线向下拉没有反应，正常 App 下拉时间线应刷新时间线。
+
+- 依赖：新增 `androidx.swiperefreshlayout:swiperefreshlayout:1.1.0`（`libs.versions.toml` / `app/build.gradle.kts`）。
+- `WebScreen.kt`：`AndroidView` 根由 WebView 改为 `SwipeRefreshLayout` 包裹 WebView；`onRelease` 先销毁内部 WebView 再 `removeAllViews()`。
+- 刷新触发：`setOnRefreshListener` 在已登录且页面就绪时 `webView.reload()` 重新拉取时间线；`onPageFinished` / error / SSL error 收起刷新指示，15s 超时兜底；不修改 `sessionStorage`，重载后保持登录态。
+- 是否允许手势：`setOnChildScrollUpCallback` 仅在 `pageReady && !loading && loadError == null && authCompleted && holder.pageAtTop` 时允许下拉刷新；加载中/登录页/错误页/已滚下均不拦截。
+- 顶部判定不改网页端：`onPageFinished` 注入 `PAGE_SCROLL_TRACKER_JS`，捕获阶段监听 `scroll`、`touchstart`（落点可滚动祖先）与 `astro:after-swap` / `astro:page-load`，经既有 `window.hailuoAndroidBridge.postMessage` 单向上报 `{ type: "pageScrollTop", payload: { atTop } }`。
+- `HailuoAppBridge.kt`：构造函数新增 `onPageScrollTop` 回调；`handleMessage` 在 id 校验前处理 `pageScrollTop`（仍经过 main frame + 同 origin 校验，不带 id 不回执，不影响 W1/W2/W3 请求响应协议）。
+- 兼容旧节点：跟踪脚本由 App 注入，无需网页端发版；test 节点 `5da477` 当日上午已恢复（`/auth/login-params` 200）。
+- 验证：`:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleRelease` 通过（本机 JDK 21 + Android SDK）；release 包 2,457,765 字节、`apksigner` 验证通过；未在模拟器做手势点击回归。

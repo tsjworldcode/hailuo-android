@@ -204,7 +204,7 @@
 - **键盘/安全区/深色**：edge-to-edge 适配状态栏/导航栏/IME insets；网页已有暗色模式 `hailuo:theme` 与三态主题，App 原生界面跟随系统深浅色；WebView 背景色与页面 `theme-color` 对齐避免闪白。
 - **剪贴板**：测试 `navigator.clipboard.writeText`；不可用时通过桥接兜底（或提示长按复制）。
 - **多窗口/全屏视频**：`onShowCustomView` / `onHideCustomView` 处理视频全屏；横屏行为在 Phase 3 真机确认。
-- **下拉刷新**：不启用 WebView 下拉刷新（会与时间线滚动/手势冲突）；刷新通过重新加载或网页自带机制完成。
+- **下拉刷新**：已登录页面在顶部下拉由原生 `SwipeRefreshLayout` 拦截并 reload 刷新当前页（重新拉取时间线）；通过注入 JS 监听 `main.hailuo-main-scroll`、文档与内嵌滚动容器的滚动/触摸位置并上报桥接，页面不在顶部时下拉只滚页面、不误刷新；未登录/加载中/加载失败不启用；不依赖网页端改动。
 
 ### 6.7 权限与 WebRTC / 扫码
 
@@ -588,3 +588,4 @@ adb devices
 | v2.5 | 2026-12-26 | 双授权与下载入口：参照 `hailuome` 新增 `COMMERCIAL_LICENSE.md` 与 `NOTICE`，README 许可章节明确 AGPL-3.0-only + 商业授权双授权；README 顶部增加 License / Latest Release / APK Download 徽章与最新 Release APK 下载入口 |
 | v2.6 | 2026-12-26 | 发布 App v1.0.5（`versionCode 6`）：包含根页面返回键改为退出登录；本机 `:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleRelease` 通过，release 包 2,441,080 字节、`apksigner` 验证通过；推送 `v1.0.5` tag 触发 Actions 出包 |
 | v2.7 | 2026-12-26 | 发布 App v1.0.6（`versionCode 7`）：网页登录页的原生「退出」按钮与系统返回键改为直接关闭 App（不再回节点输入页）；本机单测、lint、release 构建通过（2,441,080 字节）；推送 `v1.0.6` tag 触发 Actions 出包 |
+| v2.8 | 2026-12-27 | 发布 App v1.0.7（`versionCode 8`）：新增原生下拉刷新（`SwipeRefreshLayout` + 注入 JS 滚动位置跟踪 + 桥接 `pageScrollTop` 单向上报），登录后在时间线顶部下拉 reload 刷新时间线，未在顶部不误触发；本机单测、lint、release 构建通过（2,457,765 字节）；推送 `v1.0.7` tag 触发 Actions 出包 |

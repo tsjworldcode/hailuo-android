@@ -6,10 +6,10 @@
 
 面向 Android 的海螺节点客户端：一个通用 App，打开后输入自己的海螺节点网页地址即可进入节点网页登录页（用户名、密码、TOTP 只在网页端输入，App 不保存凭据）；登录后由 Android 系统 WebView 加载该节点的网页端，界面与后续操作与网页端保持一致。
 
-- **下载安装**：[GitHub Releases](https://github.com/tsjworldcode/hailuo-android/releases/latest) 下载最新签名 APK（`hailuo-android-v<版本>.apk`，当前最新 `v1.0.6`）
+- **下载安装**：[GitHub Releases](https://github.com/tsjworldcode/hailuo-android/releases/latest) 下载最新签名 APK（`hailuo-android-v<版本>.apk`，当前最新 `v1.0.7`）
 - **包名（applicationId）**：`io.github.tsjworldcode.hailuome`（已定；显示名「海螺」）
 - **最低 Android 版本**：Android 10（`minSdk 29`，覆盖约 94% 活跃设备）
-- **当前阶段**：Phase 0–4 已完成（v1.0.6：网页登录页的「退出」按钮与系统返回键直接关闭 App，不再多一步回到节点输入页；v1.0.5：登录后根页面按系统返回键改为与网页右上角「退出」一致的退出登录流程，移除「海螺节点」原生菜单；v1.0.4 首屏界面统一：原生首屏改用与登录加载页同源的品牌化布局，加上节点地址输入与「进入节点登录」，去掉独立白卡样式；v1.0.3 已实现原生只填节点网址、网页端一次登录、网页登录页保持登录 24 小时开关与窄屏样式打磨，App 不保存密码；测试节点 `5da477` 与对端 `04c0c5` 已对齐私信身份并验证双向加密私信收发）；剩余真机补验语音/扫码与 TOTP 真实账号回归
+- **当前阶段**：Phase 0–4 已完成（v1.0.7：新增原生下拉刷新，登录后在时间线顶部向下拉可刷新当前页重新拉取时间线；未在顶部或内嵌列表滚动时不误触发；v1.0.6：网页登录页的「退出」按钮与系统返回键直接关闭 App，不再多一步回到节点输入页；v1.0.5：登录后根页面按系统返回键改为与网页右上角「退出」一致的退出登录流程，移除「海螺节点」原生菜单；v1.0.4 首屏界面统一：原生首屏改用与登录加载页同源的品牌化布局，加上节点地址输入与「进入节点登录」，去掉独立白卡样式；v1.0.3 已实现原生只填节点网址、网页端一次登录、网页登录页保持登录 24 小时开关与窄屏样式打磨，App 不保存密码；测试节点 `5da477` 与对端 `04c0c5` 已对齐私信身份并验证双向加密私信收发）；剩余真机补验语音/扫码与 TOTP 真实账号回归
 - **签名与发布**：release 签名密钥在仓库外 `E:\android-toolchain\keys\`（不入库，需离线备份）；签名 APK 位于 `app/build/outputs/apk/release/app-release.apk`；详见 [docs/release.md](docs/release.md)、[docs/PRIVACY.md](docs/PRIVACY.md)
 - **桥接协议**：`window.hailuoAndroidBridge`（W1 新版已停用/保留旧网页兼容空响应、W2 保持登录 24 小时 + 网页登录页开关、W3 文件保存）；测试节点 Pages 版本 `1.1.26122515.22`
 - **远程仓库**：公开仓库 [hailuo-android](https://github.com/tsjworldcode/hailuo-android)（2026-12-26 已公开）；Actions 4 个签名 Secrets 已配置，推送 `v*` tag 自动出签名包与 Release

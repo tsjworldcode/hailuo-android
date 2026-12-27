@@ -37,8 +37,8 @@ android {
         applicationId = "io.github.tsjworldcode.hailuome"
         minSdk = 29
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.0.6"
+        versionCode = 8
+        versionName = "1.0.7"
     }
 
     signingConfigs {
@@ -95,6 +95,7 @@ dependencies {
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.webkit)
+    implementation(libs.androidx.swipe.refresh)
     implementation(libs.androidx.datastore.preferences)
 
     testImplementation(libs.junit)

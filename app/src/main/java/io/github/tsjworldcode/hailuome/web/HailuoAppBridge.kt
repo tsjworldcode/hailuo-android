@@ -38,6 +38,8 @@ class HailuoAppBridge(
     private val context: Context,
     private val origin: String,
     private val sessionVault: SessionVault,
+    /** 网页滚动位置单向上报（下拉刷新判断用）；只接受当前节点主 frame 消息。 */
+    private val onPageScrollTop: ((Boolean) -> Unit)? = null,
 ) {
     private val bridgePrefs = context.getSharedPreferences(BRIDGE_PREFS_NAME, Context.MODE_PRIVATE)
     private var rememberLogin: Boolean = bridgePrefs.getBoolean(KEY_REMEMBER_LOGIN, true)
@@ -117,10 +119,17 @@ class HailuoAppBridge(
 
         val raw = message.data ?: return
         val request = runCatching { JSONObject(raw) }.getOrNull() ?: return
-        val id = request.optString("id", "")
         val type = request.optString("type", "")
-        if (id.isEmpty()) return
         val payload = request.optJSONObject("payload")
+
+        // 原生下拉刷新：网页滚动状态单向上报（不带 id、不回执），不参与 W1/W2/W3 请求响应。
+        if (type == "pageScrollTop") {
+            onPageScrollTop?.invoke(payload?.optBoolean("atTop", false) ?: false)
+            return
+        }
+
+        val id = request.optString("id", "")
+        if (id.isEmpty()) return
 
         if (type == "fileSaveBegin" || type == "fileSaveChunk" || type == "fileSaveCommit" || type == "fileSaveAbort") {
             ioExecutor.execute {
