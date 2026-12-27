@@ -36,7 +36,7 @@
 ### 2.1 目标用户流程（完整形态）
 
 1. 首次打开 App → 显示原生「连接海螺节点」页：
-   - 节点网址（必填，提示“请填写节点网页地址，比如 `https://你的节点.pages.dev` 或自定义域名”）
+   - 节点网址（必填，提示“请填写节点网页地址，比如 `https://hailuo-web-xxx.workers.dev`、旧节点 `https://你的节点.pages.dev` 或自定义域名”）
    - 用户名（必填）
    - 密码（必填，可切换显示/隐藏）
    - 「保持登录」开关（默认开启；说明“仅在本机加密保存登录凭证，不保存密码”）
@@ -139,7 +139,7 @@
 
 ### 6.1 节点地址校验
 
-- 输入含义：**节点网页端地址**（如 `https://xxx.pages.dev`、`https://your-domain.example`），不是 Worker A/B 地址。首屏和错误页用清晰中文说明并给出示例。
+- 输入含义：**节点网页端地址**（如 `https://hailuo-web-xxx.workers.dev`、旧节点 `https://xxx.pages.dev`、`https://your-domain.example`），不是 Worker A/B 地址。首屏和错误页用清晰中文说明并给出示例。
 - 规范化：去首尾空白；缺协议时自动补 `https://`；规范化大小写域名；去掉末尾 `/`；拒绝带用户名密码的 URL；含路径/query/hash 时提示并规范到站点根 origin（首版只支持站点根，避免路径型反代带来 origin 判断歧义）。
 - 仅允许 `https://`；debug 构建可额外允许 `http://localhost` / `10.0.2.2` 供本地联调，release 构建关闭。
 - 可达性预检：短超时（约 5s）GET 节点首页或公开部署信息（如 `/deploy-env.json`，Phase 0 实测确认）；禁止跟随跨域重定向；非 2xx / 超时 / TLS 错误给出中文提示（“无法访问该节点”“地址可能是 Worker 地址，请填写节点网页地址”等）。不做用户名枚举探测；最终仍以网页端登录页呈现为准。
@@ -560,7 +560,7 @@ adb devices
 - `hailuo-node-cf/web/src/pages/` 页面清单：`index`、`composer`、`profile`、`follows`、`friends`、`groups`、`messages`、`notifications`、`bookmarks`、`notes`、`register`、`certify`、`settings`、`terms`。
 - `hailuo-node-cf/web/AGENTS.md`：写层经 Pages Functions / Owner Gateway 同源代理到 Worker A，浏览器不直连 Worker A；公开读走 Worker B；密码 PBKDF2 在浏览器端。
 - 本机环境探测（2026-12-24）：`java`、`gradle`、`adb` 不存在；`ANDROID_HOME`、`ANDROID_SDK_ROOT` 为空；`Android Studio` 未安装；Node v20.19.5 / npm 10.8.2；Windows 11 Pro、i7-12700K（20 线程）、31.7 GB 内存、C 盘剩余约 65 GB、`HypervisorPresent=True`；`dl.google.com` 与 `services.gradle.org` 可达（HTTP 200）。
-- 测试节点探测（2026-12-24）：`https://hailuo-web-5da477-67d8947e7678d16c63786f498d09.pages.dev/` 返回 HTTP 200（HTML，含海螺页面标记）。
+- 测试节点探测（2026-12-24）：`https://hailuo-web-5da477-67d8947e7678d16c63786f498d09.pages.dev/` 返回 HTTP 200（HTML，含海螺页面标记）。P2W 迁移后 Web 入口将改为 Web Worker（`*.workers.dev` 或自定义域名），待 M6 灰度后补新地址探测记录；旧 `*.pages.dev` 保留回滚，见 `docs/RELEASE-NOTES-web-worker-migration-draft.md`。
 - Android 版本份额（2026-10 Android Studio 活跃设备，heise 汇总）与 Chrome/WebView 支持底线（Chrome 139 起要求 Android 10+，Chrome 138 为 Android 8/9 最后版本，2025-08 公告）：用于支撑 10.1 的 `minSdk 29` 决定。
 - 实施期实测（2026-12-24）：JDK 21.0.13.1 / Gradle 8.14.3 / AGP 8.13.2 / compileSdk 36 / build-tools 36.0.0 构建通过；`hailuo_api36`（Android 16，WebView 133.0.6943.137）加载节点登录页成功；`hailuo_api29`（Android 10，WebView 74.0.3729.185）因 `SyntaxError: Unexpected token .` 无法水合，已加 WebView ≥ 100 门槛；详见 `docs/WEBVIEW-CAPABILITY-REPORT.md`。
 

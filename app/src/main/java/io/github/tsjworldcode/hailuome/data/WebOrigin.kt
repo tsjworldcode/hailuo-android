@@ -2,7 +2,7 @@ package io.github.tsjworldcode.hailuome.data
 
 import java.net.URI
 
-/** 规范化后的节点网页端根地址（例如 https://xxx.pages.dev）。 */
+/** 规范化后的节点网页端根地址（例如 https://hailuo-web-xxx.workers.dev；旧节点也兼容 https://xxx.pages.dev）。 */
 data class NodeOrigin(
     val origin: String,
     val host: String,

@@ -201,7 +201,7 @@ fun NodeSetupScreen(
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("节点网址") },
-                                placeholder = { Text("https://你的节点.pages.dev") },
+                                placeholder = { Text("https://你的节点.workers.dev") },
                                 supportingText = { Text("节点网页端地址，仅支持 HTTPS") },
                                 isError = error != null,
                                 singleLine = true,

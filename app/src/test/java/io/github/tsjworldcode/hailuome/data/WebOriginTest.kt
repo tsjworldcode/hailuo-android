@@ -7,14 +7,20 @@ import org.junit.Test
 class WebOriginTest {
     @Test
     fun acceptsHttpsAndStripsTrailingSlash() {
-        val result = WebOrigin.parse("https://hailuo-web-5da477-67d8947e7678d16c63786f498d09.pages.dev/")
+        val result = WebOrigin.parse("https://hailuo-web-demo.workers.dev/")
         assertTrue(result is NodeUrlResult.Ok)
         result as NodeUrlResult.Ok
         assertEquals(
-            "https://hailuo-web-5da477-67d8947e7678d16c63786f498d09.pages.dev",
+            "https://hailuo-web-demo.workers.dev",
             result.node.origin,
         )
         assertTrue(!result.node.ignoredPathOrQuery)
+    }
+
+    @Test
+    fun acceptsLegacyPagesDevOriginDuringMigration() {
+        val result = WebOrigin.parse("https://hailuo-web-demo.pages.dev/") as NodeUrlResult.Ok
+        assertEquals("https://hailuo-web-demo.pages.dev", result.node.origin)
     }
 
     @Test

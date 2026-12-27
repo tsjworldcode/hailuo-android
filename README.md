@@ -24,7 +24,7 @@
 ## 核心事实
 
 1. 海螺每个节点本身就有独立的网页端（Cloudflare Pages 站点或自定义域名），登录页已经知道如何去连本节点的接口。
-2. App 里输入的“节点网址”应当是**节点网页端地址**（例如 `https://xxx.pages.dev` 或自定义域名），不是 Worker A / Worker B 地址。
+2. App 里输入的“节点网址”应当是**节点网页端地址**（例如 `https://hailuo-web-xxx.workers.dev`、旧节点 `https://xxx.pages.dev` 或自定义域名），不是 Worker A / Worker B 地址。
 3. 登录、发帖、私信、群聊等核心逻辑都在网页端；App 不做第二套 UI，因此网页端更新后 App 内自动同步。
 
 ## 首版建议交付顺序
