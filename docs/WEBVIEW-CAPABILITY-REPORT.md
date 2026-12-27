@@ -257,6 +257,12 @@ adb.exe shell am start -n io.github.tsjworldcode.hailuome/.MainActivity
 - 兼容旧节点：跟踪脚本由 App 注入，无需网页端发版；test 节点 `5da477` 当日上午已恢复（`/auth/login-params` 200）。
 - 验证：`:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleRelease` 通过（本机 JDK 21 + Android SDK）；release 包 2,457,765 字节、`apksigner` 验证通过；未在模拟器做手势点击回归。
 
+## 17. 修复 App 内视频卡片无法播放（v1.0.9，2026-12-27）
+用户反馈网页端视频卡片在 App 内无法播放；检查发现 `WebScreen.shouldOverrideUrlLoading` 把 iframe 子框架也按外链交给系统浏览器，导致 `youtube-nocookie.com` / `vimeo.com` / `player.bilibili.com` 无法在卡片内加载。
+- `WebScreen.kt`：`shouldOverrideUrlLoading` 仅对 `request.isForMainFrame` 走外链拦截，iframe 子框架返回 `false` 由 WebView 继续加载。
+- `HailuoWebViewFactory.kt`：`mediaPlaybackRequiresUserGesture = false`，点击卡片挂载 `<video autoplay>` 后允许播放。
+- 验证：`:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleRelease` 通过；release 包 2,457,761 字节、`apksigner` 验证通过；发布 v1.0.9（`versionCode 10`）并推 `v1.0.9` tag 触发 Actions 出包。
+
 ## 16. 下拉刷新优先走网页页内刷新（v1.0.8，2026-12-27）
 
 用户接受建议：整页 reload 偏慢，改为网页端给时间线提供页内刷新事件、App 优先走事件，老节点继续回退 `reload()`。

@@ -590,3 +590,4 @@ adb devices
 | v2.7 | 2026-12-26 | 发布 App v1.0.6（`versionCode 7`）：网页登录页的原生「退出」按钮与系统返回键改为直接关闭 App（不再回节点输入页）；本机单测、lint、release 构建通过（2,441,080 字节）；推送 `v1.0.6` tag 触发 Actions 出包 |
 | v2.8 | 2026-12-27 | 发布 App v1.0.7（`versionCode 8`）：新增原生下拉刷新（`SwipeRefreshLayout` + 注入 JS 滚动位置跟踪 + 桥接 `pageScrollTop` 单向上报），登录后在时间线顶部下拉 reload 刷新时间线，未在顶部不误触发；本机单测、lint、release 构建通过（2,457,765 字节）；推送 `v1.0.7` tag 触发 Actions 出包 |
 | v2.9 | 2026-12-27 | 发布 App v1.0.8（`versionCode 9`）：下拉刷新优先走网页页内刷新事件 `hailuo:pull-refresh`（网页只重新 `loadFeed` 当前 tab，完成经 `pullRefreshDone` 通知原生收起指示），旧节点/非时间线页面回退 `webView.reload()`；本机单测、lint、release 构建通过（2,457,761 字节）；推送 `v1.0.8` tag 触发 Actions 出包 |
+| v2.10 | 2026-12-27 | 发布 App v1.0.9（`versionCode 10`）：修复 App 内视频卡片无法播放——WebView 仅拦截主框架外链，iframe 子框架留在 App 内加载，并允许点击后媒体自动播放；本机单测、lint、release 构建通过（2,457,761 字节）；推送 `v1.0.9` tag 触发 Actions 出包 |
