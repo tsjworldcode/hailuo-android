@@ -37,6 +37,7 @@
 | Actions 实跑（v1.0.7） | 工作流运行成功（run `52053467833`）；Release：<https://github.com/tsjworldcode/hailuo-android/releases/tag/v1.0.7>；附件 `hailuo-android-v1.0.7.apk`（2,457,765 字节，SHA-256 `be7b4a35ab7bd34e3c7d18de89ca98893955d6450b43f1ea8d1f39c38dc11d4a`）、`.sha256`、`mapping-v1.0.7.txt`；下载后 `apksigner` 验证通过，证书 SHA-256 与本机一致 |
 | Actions 实跑（v1.0.8） | 工作流运行成功（run `52055840289`）；Release：<https://github.com/tsjworldcode/hailuo-android/releases/tag/v1.0.8>；附件 `hailuo-android-v1.0.8.apk`（2,457,761 字节，SHA-256 `e64a8a8f9abba6f3861331a1230e11295e8bb1b241d68322b0e8c3a1d85ab613`）、`.sha256`、`mapping-v1.0.8.txt`；下载后 `apksigner` 验证通过，证书 SHA-256 与本机一致 |
 | Actions 实跑（v1.0.9） | 工作流运行成功（run `52130681852`）；Release：<https://github.com/tsjworldcode/hailuo-android/releases/tag/v1.0.9>；附件 `hailuo-android-v1.0.9.apk`（2,457,761 字节，SHA-256 `74f2e44f1a6312d34ef1cb54d022c7b46ef1ba03782f144c4c7034042dc74708`）、`.sha256`、`mapping-v1.0.9.txt` |
+| Actions 实跑（v1.0.10） | 工作流运行成功（run `52193153969`）；Release：<https://github.com/tsjworldcode/hailuo-android/releases/tag/v1.0.10>；附件 `hailuo-android-v1.0.10.apk`（2,457,765 字节，SHA-256 `889b31254c9ce6a632a392c8a0a5c089a9d216a34435b65aef3062469dbf08d0`）、`.sha256`、`mapping-v1.0.10.txt` |
 
 > APK 的 SHA-256 每次重新构建都会变化（取决于构建环境/时间戳等）；GitHub Actions 发布时会重新生成 `.sha256` 文件，以 Release 附件里的 `.sha256` 为准。
 
