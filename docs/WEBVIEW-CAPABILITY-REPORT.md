@@ -257,6 +257,14 @@ adb.exe shell am start -n io.github.tsjworldcode.hailuome/.MainActivity
 - 兼容旧节点：跟踪脚本由 App 注入，无需网页端发版；test 节点 `5da477` 当日上午已恢复（`/auth/login-params` 200）。
 - 验证：`:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleRelease` 通过（本机 JDK 21 + Android SDK）；release 包 2,457,765 字节、`apksigner` 验证通过；未在模拟器做手势点击回归。
 
+## 18. 登录页返回节点页 + 修复退出重开白屏（v1.0.10，2026-12-28）
+用户反馈：① 网页登录页点「退出」会直接关闭 App，应回到节点地址输入页；② App 刚退出再次打开出现白屏。
+- `WebScreen.kt`：登录页原生左上角按钮改为「返回节点页」并调用 `onSwitchNode()`；系统返回键在 `!authCompleted`（网页登录页）时也回节点输入页，已登录根页面仍触发网页退出确认；找不到网页退出入口时回节点输入页而不是 `finish()`。
+- `WebScreen.kt`：新增 `onRenderProcessGone` 处理，渲染进程崩溃/被回收时重置加载状态并递增 `webViewGeneration` 重建 WebView、重新加载节点；WebView 与 `SwipeRefreshLayout` 使用主题背景色，`loadUrl(origin)` 延后到 `post` 附着后执行。
+- `WebScreen.kt`：`onRelease` 递增 `paintPollToken` 取消页面探测/认证轮询并对 `WebView` 与桥接做命中校验，避免退出时对已销毁 WebView 调用 `evaluateJavascript` 触发渲染进程异常；`HailuoApp.kt` 冷启动异常兜底并展示品牌加载页，避免空白白屏。
+- 模拟器实测（Android 16 `hailuo_api36`，debug 包）：登录页点「返回节点页」与系统返回键均回到节点地址输入页且 App 保持前台；退出再打开显示节点页/品牌加载页；用 DevTools `Page.crash` 模拟渲染进程崩溃后 WebView 自动重建并恢复登录页；logcat 未再出现退出时 `evaluateJavascript` 导致的渲染进程崩溃。
+- 验证：`:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleRelease` 通过；release 包 2,457,765 字节、`apksigner` 验证通过；发布 v1.0.10（`versionCode 11`）并推 `v1.0.10` tag 触发 Actions 出包。
+
 ## 17. 修复 App 内视频卡片无法播放（v1.0.9，2026-12-27）
 用户反馈网页端视频卡片在 App 内无法播放；检查发现 `WebScreen.shouldOverrideUrlLoading` 把 iframe 子框架也按外链交给系统浏览器，导致 `youtube-nocookie.com` / `vimeo.com` / `player.bilibili.com` 无法在卡片内加载。
 - `WebScreen.kt`：`shouldOverrideUrlLoading` 仅对 `request.isForMainFrame` 走外链拦截，iframe 子框架返回 `false` 由 WebView 继续加载。

@@ -12,6 +12,7 @@ import android.net.http.SslError
 import android.os.SystemClock
 import android.view.ViewGroup
 import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -43,12 +44,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -84,7 +87,8 @@ private data class PendingWebPermission(
  * - 只允许当前节点 origin 留在 WebView 内，其他链接交给系统浏览器
  * - 文件选择、麦克风/摄像头权限通过原生权限流程处理
  * - HTTPS 证书错误一律拒绝
- * - 已登录根页面返回键触发网页自带的「退出登录」入口；网页登录页的「退出」/返回键直接退出 App
+ * - 已登录根页面返回键触发网页自带的「退出登录」入口；网页登录页的「返回」/返回键回到节点地址输入页
+ * - WebView 渲染进程异常退出时重建 WebView 并重新加载，避免白屏
  * - 已登录页面在顶部下拉刷新：原生 SwipeRefreshLayout 优先请求网页页内刷新时间线，旧节点回退 reload
  * - 通过 HailuoAppBridge 向当前节点页面提供 Keystore 登录态（W2 保持登录 / W3 Blob 保存）
  * - 新版登录流程：首屏只填节点网址；用户名/密码/TOTP 只在节点网页端登录页输入一次
@@ -107,9 +111,12 @@ fun WebScreen(
     var loadError by remember { mutableStateOf<String?>(null) }
     // 当前是否已进入已登录主页；未进入主页时在网页登录页左上角显示原生退出入口。
     var authCompleted by remember { mutableStateOf(false) }
+    // WebView 渲染进程崩溃/被回收后递增，强制重建 AndroidView，避免残留白屏。
+    var webViewGeneration by remember { mutableIntStateOf(0) }
+    val backgroundColor = MaterialTheme.colorScheme.background.toArgb()
 
     fun pollForAuthCompleted(view: WebView, token: Int) {
-        if (token != paintPollToken || authCompleted) return
+        if (token != paintPollToken || authCompleted || holder.webView !== view) return
         view.evaluateJavascript(AUTH_PROBE_JS) { raw ->
             if (token != paintPollToken) return@evaluateJavascript
             val state = raw?.trim()?.removeSurrounding("\"") ?: ""
@@ -122,7 +129,7 @@ fun WebScreen(
     }
 
     fun pollForPaintedContent(view: WebView, token: Int, startedAtMs: Long) {
-        if (token != paintPollToken) return
+        if (token != paintPollToken || holder.webView !== view) return
         view.evaluateJavascript(PAINT_PROBE_JS) { raw ->
             if (token != paintPollToken) return@evaluateJavascript
             val state = raw?.trim()?.removeSurrounding("\"") ?: ""
@@ -172,10 +179,6 @@ fun WebScreen(
         }
     }
 
-    fun exitApp() {
-        (context as? Activity)?.finish()
-    }
-
     fun stopPullRefresh() {
         holder.refreshTimeout?.let { holder.refreshLayout?.removeCallbacks(it) }
         holder.refreshTimeout = null
@@ -185,16 +188,16 @@ fun WebScreen(
     BackHandler(enabled = true) {
         val webView = holder.webView
         when {
-            webView == null -> exitApp()
+            webView == null -> onSwitchNode()
             // 同源页面/弹窗历史：先交给 WebView 后退
             webView.canGoBack() -> webView.goBack()
-            // 加载中、加载失败：与页面上的原生「返回节点页 / 退出」一致，回节点输入页
-            !pageReady || loadError != null -> onSwitchNode()
+            // 加载中、加载失败、网页登录页：回到节点地址输入页
+            !pageReady || loadError != null || !authCompleted -> onSwitchNode()
             // 已登录根页面：与网页右上角「退出」一致，复用网页退出确认 → 清本机登录态/缓存 → 回登录页；
-            // 网页登录页等没有退出入口的页面：直接退出 App，不再多一步回到节点输入页
+            // 找不到退出入口时也回到节点输入页，而不是直接关闭 App。
             else -> webView.evaluateJavascript(TRIGGER_WEB_LOGOUT_JS) { raw ->
                 val result = raw?.trim()?.removeSurrounding("\"") ?: ""
-                if (result != "clicked" && result != "dismissed") exitApp()
+                if (result != "clicked" && result != "dismissed") onSwitchNode()
             }
         }
     }
@@ -206,58 +209,79 @@ fun WebScreen(
             .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { viewContext ->
-                val webView = HailuoWebViewFactory.create(viewContext).apply {
-                    webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                            // 只拦截主框架外链；iframe 子框架（YouTube/Vimeo/Bilibili 视频播放器）必须留在 WebView 内加载
-                            if (!request.isForMainFrame) return false
-                            return handleNavigation(viewContext, origin, request.url)
-                        }
+        key(webViewGeneration) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { viewContext ->
+                    val webView = HailuoWebViewFactory.create(viewContext).apply {
+                        setBackgroundColor(backgroundColor)
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                                // 只拦截主框架外链；iframe 子框架（YouTube/Vimeo/Bilibili 视频播放器）必须留在 WebView 内加载
+                                if (!request.isForMainFrame) return false
+                                return handleNavigation(viewContext, origin, request.url)
+                            }
 
-                        override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-                            loading = true
-                            loadError = null
-                            holder.pageAtTop = true
-                            paintPollToken += 1
-                        }
+                            override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                                if (holder.webView !== view) return
+                                loading = true
+                                loadError = null
+                                holder.pageAtTop = true
+                                paintPollToken += 1
+                            }
 
-                        override fun onPageFinished(view: WebView, url: String?) {
-                            loading = false
-                            stopPullRefresh()
-                            // 注入滚动/触摸位置跟踪，供原生判断「是否在顶部」才允许下拉刷新
-                            view.evaluateJavascript(PAGE_SCROLL_TRACKER_JS) {}
-                            if (!pageReady) {
-                                pollForPaintedContent(view, paintPollToken, SystemClock.elapsedRealtime())
-                            } else {
-                                // 整页刷新（例如退出登录回到登录门禁）后重新同步认证态，决定是否显示退出入口
+                            override fun onPageFinished(view: WebView, url: String?) {
+                                if (holder.webView !== view) return
+                                loading = false
+                                stopPullRefresh()
+                                // 注入滚动/触摸位置跟踪，供原生判断「是否在顶部」才允许下拉刷新
+                                view.evaluateJavascript(PAGE_SCROLL_TRACKER_JS) {}
+                                if (!pageReady) {
+                                    pollForPaintedContent(view, paintPollToken, SystemClock.elapsedRealtime())
+                                } else {
+                                    // 整页刷新（例如退出登录回到登录门禁）后重新同步认证态，决定是否显示退出入口
+                                    authCompleted = false
+                                    pollForAuthCompleted(view, paintPollToken)
+                                }
+                            }
+
+                            override fun onReceivedError(
+                                view: WebView,
+                                request: WebResourceRequest,
+                                error: WebResourceError,
+                            ) {
+                                if (!request.isForMainFrame || holder.webView !== view) return
+                                loading = false
+                                stopPullRefresh()
+                                paintPollToken += 1
+                                loadError = errorMessage(error.errorCode)
+                            }
+
+                            override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+                                handler.cancel()
+                                if (holder.webView !== view) return
+                                loading = false
+                                stopPullRefresh()
+                                paintPollToken += 1
+                                loadError = "节点 HTTPS 证书校验失败，已停止加载。"
+                            }
+
+                            override fun onRenderProcessGone(
+                                view: WebView,
+                                detail: RenderProcessGoneDetail,
+                            ): Boolean {
+                                if (holder.webView !== view) return true
+                                // 退出重开或内存回收后渲染进程可能已崩溃：旧 WebView 会一直白屏，必须重建并重新加载。
+                                paintPollToken += 1
+                                pageReady = false
                                 authCompleted = false
-                                pollForAuthCompleted(view, paintPollToken)
+                                loadError = null
+                                loading = true
+                                progress = 0
+                                webViewGeneration += 1
+                                return true
                             }
                         }
-
-                        override fun onReceivedError(
-                            view: WebView,
-                            request: WebResourceRequest,
-                            error: WebResourceError,
-                        ) {
-                            if (!request.isForMainFrame) return
-                            loading = false
-                            stopPullRefresh()
-                            paintPollToken += 1
-                            loadError = errorMessage(error.errorCode)
-                        }
-
-                        override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
-                            handler.cancel()
-                            loading = false
-                            stopPullRefresh()
-                            paintPollToken += 1
-                            loadError = "节点 HTTPS 证书校验失败，已停止加载。"
-                        }
-                    }
 
                     webChromeClient = object : WebChromeClient() {
                         override fun onProgressChanged(view: WebView, newProgress: Int) {
@@ -326,13 +350,20 @@ fun WebScreen(
                         onPullRefreshDone = { stopPullRefresh() },
                     )
                     holder.appBridge = bridge
+                    tag = bridge
                     // 冷启动/重进节点：若本机 Keystore 有该节点 JWT，则在文档开始时注入 sessionStorage
                     bridge.attach(this, sessionVault.get(origin))
-                    loadUrl(origin)
+                    // 等 WebView 挂到窗口后再 loadUrl，避免退出后立即重开时在未附着状态加载成白屏
+                    post {
+                        if (holder.webView === this && holder.appBridge === bridge) {
+                            loadUrl(origin)
+                        }
+                    }
                 }
 
                 // 原生下拉刷新：已登录且网页滚到顶部才拦截下拉，reload 当前页刷新时间线
                 val refreshLayout = SwipeRefreshLayout(viewContext)
+                refreshLayout.setBackgroundColor(backgroundColor)
                 refreshLayout.setOnChildScrollUpCallback { _, _ ->
                     !pageReady || loading || loadError != null || !authCompleted || !holder.pageAtTop
                 }
@@ -363,23 +394,29 @@ fun WebScreen(
                 holder.refreshLayout = refreshLayout
                 refreshLayout
             },
-            onRelease = { view ->
-                val webView = holder.webView
-                holder.webView = null
-                holder.refreshTimeout?.let { holder.refreshLayout?.removeCallbacks(it) }
-                holder.refreshTimeout = null
-                holder.refreshLayout = null
-                holder.appBridge?.close()
-                holder.appBridge = null
-                pendingFileCallback?.onReceiveValue(null)
-                pendingFileCallback = null
-                pendingPermission?.request?.deny()
-                pendingPermission = null
-                webView?.stopLoading()
-                webView?.destroy()
-                (view as? ViewGroup)?.removeAllViews()
-            },
-        )
+                onRelease = { view ->
+                    val releasedWebView = (view as? ViewGroup)?.getChildAt(0) as? WebView
+                    val releasedBridge = releasedWebView?.tag as? HailuoAppBridge
+                    if (releasedWebView != null && holder.webView === releasedWebView) {
+                        // 取消还在排队的页面探测/认证轮询，避免退出时对已销毁的 WebView 调 evaluateJavascript。
+                        paintPollToken += 1
+                        holder.webView = null
+                        holder.refreshTimeout?.let { holder.refreshLayout?.removeCallbacks(it) }
+                        holder.refreshTimeout = null
+                        holder.refreshLayout = null
+                        if (holder.appBridge === releasedBridge) holder.appBridge = null
+                    }
+                    releasedBridge?.close()
+                    pendingFileCallback?.onReceiveValue(null)
+                    pendingFileCallback = null
+                    pendingPermission?.request?.deny()
+                    pendingPermission = null
+                    releasedWebView?.stopLoading()
+                    releasedWebView?.destroy()
+                    (view as? ViewGroup)?.removeAllViews()
+                },
+            )
+        }
 
         val error = loadError
         if (error != null) {
@@ -431,7 +468,7 @@ fun WebScreen(
             )
         }
 
-        // 网页登录页（首次登录或保持登录失效）时，左上角提供原生退出/返回节点页入口。
+        // 网页登录页（首次登录或保持登录失效）时，左上角提供原生返回节点地址输入页入口。
         if (loadError == null && pageReady && !authCompleted) {
             Surface(
                 modifier = Modifier
@@ -442,8 +479,8 @@ fun WebScreen(
                 tonalElevation = 2.dp,
                 shadowElevation = 2.dp,
             ) {
-                TextButton(onClick = { exitApp() }) {
-                    Text("退出")
+                TextButton(onClick = onSwitchNode) {
+                    Text("返回节点页")
                 }
             }
         }
@@ -575,8 +612,7 @@ private val PAGE_SCROLL_TRACKER_JS = """
  * 已登录根页面按系统返回键时，点击网页自带的「退出」按钮（移动端顶栏 / 桌面侧栏），
  * 复用网页同一套退出确认弹窗与退出清理（清 JWT、原生保持登录会话、本地库后回登录页）。
  * - 退出确认弹窗已打开：再按返回等同取消（网页弹窗监听 Escape），只关闭弹窗；
- * - 加载中 / 加载失败：与页面上的原生「退出 / 返回节点页」一致，回节点输入页；
- * - 找不到退出按钮（网页登录页/旧节点无导航）：直接退出 App（Activity.finish），不再多一步回节点输入页。
+ * - 加载中 / 加载失败 / 网页登录页 / 旧节点无导航：回到节点地址输入页。
  */
 private const val TRIGGER_WEB_LOGOUT_JS = "(function(){try{" +
     "var openDialog=document.getElementById('logout-confirm-title');" +

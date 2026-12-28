@@ -1,10 +1,6 @@
 package io.github.tsjworldcode.hailuome
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import android.app.Activity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -15,12 +11,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import io.github.tsjworldcode.hailuome.data.NodeStore
 import io.github.tsjworldcode.hailuome.data.SessionVault
 import io.github.tsjworldcode.hailuome.ui.setup.NodeSetupScreen
+import io.github.tsjworldcode.hailuome.ui.web.NodeLoadingOverlay
 import io.github.tsjworldcode.hailuome.ui.web.WebScreen
 import kotlinx.coroutines.launch
 
@@ -37,21 +32,29 @@ fun HailuoApp() {
 
     // 冷启动：若上次使用的节点有「保持登录 24 小时」加密会话，直接打开该节点并让网页桥接恢复登录。
     LaunchedEffect(Unit) {
-        if (activeOrigin == null) {
-            val resumeOrigin = store.getResumeOrigin()
-            if (resumeOrigin != null && sessionVault.has(resumeOrigin)) {
-                activeOrigin = resumeOrigin
+        try {
+            if (activeOrigin == null) {
+                val resumeOrigin = store.getResumeOrigin()
+                val hasSession = resumeOrigin != null &&
+                    runCatching { sessionVault.has(resumeOrigin) }.getOrDefault(false)
+                if (resumeOrigin != null && hasSession) {
+                    activeOrigin = resumeOrigin
+                }
             }
+        } catch (_: Exception) {
+            // 本地偏好/Keystore 读取异常不能卡在启动页；回退到节点地址输入页。
+        } finally {
+            bootReady = true
         }
-        bootReady = true
     }
 
     if (!bootReady) {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-        }
+        // 启动阶段也显示品牌加载页，避免冷启动/退出重开时出现空白白屏。
+        NodeLoadingOverlay(
+            progress = 0,
+            loggingIn = false,
+            onExit = { (context as? Activity)?.finish() },
+        )
         return
     }
 
