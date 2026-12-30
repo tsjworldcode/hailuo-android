@@ -284,3 +284,11 @@ adb.exe shell am start -n io.github.tsjworldcode.hailuome/.MainActivity
   - `HailuoAppBridge.kt` 新增 `onPullRefreshDone` 构造回调，在 id 校验前处理单向 `pullRefreshDone` 消息（仍经 main frame + 同 origin 校验，不回执）。
   - 15 秒超时兜底保持不变；`onPageFinished` 收起刷新指示的逻辑继续覆盖旧节点 reload 路径。
 - 验证：Android `:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleRelease` 通过（release 包 2,457,761 字节、`apksigner` 通过）；网页契约测试与构建通过；未做模拟器手势回归。
+
+## 19. 帖子图片灯箱支持缩放与上下平移（v1.0.11，2026-12-30）
+用户反馈：海螺节点 App 内点开帖子的图片时，需要支持放大缩小和上下移动。
+- 根因：网页端 `ImageLightbox` 已有 pointer 手势，但 App 的 `SwipeRefreshLayout` 在页面顶部且灯箱打开时仍会拦截纵向拖动（上下移动图片会被当成下拉刷新并取消 pointer 事件）；旧节点灯箱也未声明 `touch-action:none`，WebView 会把双指缩放/拖动当浏览器手势而发 `pointercancel`。
+- `WebScreen.kt` 注入的 `PAGE_SCROLL_TRACKER_JS` 扩展：① 注入样式 `[data-hailuo-image-lightbox],[data-hailuo-app-gesture-lock="true"]{touch-action:none!important;}`，并按结构识别老节点灯箱（全屏 `fixed`、`role=dialog[aria-modal=true]` 且内含 `img`）补 `data-hailuo-app-gesture-lock="true"`；② `MutationObserver` 监听灯箱挂载/卸载，灯箱打开时上报 `pageScrollTop=false`（视同不可下拉刷新），关闭后恢复真实滚动位置；③ 桥接消息协议不变，仍经 main frame + 同 origin 校验。
+- 网页端 `ImageLightbox.tsx`（`hailuo-node-cf`）：灯箱根节点加 `data-hailuo-image-lightbox="true"` 与 `touchAction: 'none'`；平移改为按拖动起点位移累加并夹在图片裁剪框边界内（`clampPan` / `commitPan`），缩回 1x 自动归位，避免再次拖动回弹或把图片拖出屏幕；同步更新 UX-APPLE 契约测试。
+- 模拟器实测（Android 16 `hailuo_api36`，debug 包，本地灯箱模拟页）：灯箱打开后根节点自动补 `data-hailuo-app-gesture-lock=true` 且 `touch-action:none`；缩放 1.5x 后真实 `adb input swipe` 向下/向上拖动均更新 `translateY`（`+152px` / `-72px`），`pointercancel=0`、页面未刷新；CDP 双指事件将 scale 从 1 变 2 且 `pointercancel=0`；关闭灯箱后同样下拉可正常触发原生刷新（`window.__loadedAt` 变化），证明灯箱内下拉让出刷新、灯箱外下拉刷新保持正常。
+- 验证：`:app:testDebugUnitTest`、`:app:lintDebug`、`:app:assembleRelease` 通过；release 包 2,457,769 字节、`apksigner` 验证通过（证书 SHA-256 一致）；网页端 `npm run typecheck --workspace=web` 0 error、`test-ux-apple-9-image-lightbox` 58/58、`test-ux-apple-10-touch-gestures` 42/42、`test-ux-apple-10b-gesture-hardening` 17/17。版本号 v1.0.11（`versionCode 12`）；尚未推送 tag。

@@ -2,18 +2,18 @@
 
 本文覆盖 release 签名、R8 混淆、构建校验、GitHub Actions 出包与发布检查清单。密钥与密码**绝不入库**。
 
-## 1. 当前发布信息（v1.0.10）
+## 1. 当前发布信息（v1.0.11）
 
 | 项 | 值 |
 |---|---|
 | 包名 / 显示名 | `io.github.tsjworldcode.hailuome` / 海螺 |
-| versionName / versionCode | `1.0.10` / `11` |
+| versionName / versionCode | `1.0.11` / `12` |
 | minSdk / targetSdk / compileSdk | 29（Android 10）/ 36 / 36 |
 | 签名方案 | APK Signature Scheme v2（RSA 4096，SHA256withRSA，有效期 10000 天） |
 | 签名证书 DN | `CN=Hailuo, OU=Hailuo, O=Hailuo, C=CN`（无个人身份信息） |
 | 签名证书 SHA-256 | `c8873bf01d21214b99e6e9b2525839ee889a384a4b95d76d14b1299e6aab88cf` |
-| 本机构建产物 | `app/build/outputs/apk/release/app-release.apk`（2,457,765 字节，约 2.34 MB） |
-| 本机构建 APK SHA-256 | `b090b68278c68e77a0d6650c82c1be8cabfb0b57e9723ea64c993a3cf557770a`（v1.0.10 本机构建快照；GitHub Actions 重建会变化） |
+| 本机构建产物 | `app/build/outputs/apk/release/app-release.apk`（2,457,769 字节，约 2.34 MB） |
+| 本机构建 APK SHA-256 | `a99e96478a9f322dea7b0f18e8f487b7eee3d4f873be3254c02f035fafea9f47`（v1.0.11 本机构建快照；GitHub Actions 重建会变化） |
 | v1.0.2 变更 | 二次真机反馈修复：自动登录期间保持品牌加载页直至进入首页，不再闪出网页登录页；原生首屏重做；首屏/加载页/网页登录兜底页均补退出入口 |
 | v1.0.3 变更 | 登录流程重构：原生首屏只填节点网址 + 节点网页登录页一次登录；网页登录页新增「保持登录 24 小时」开关与窄屏样式打磨；App 不保存密码，停用新版 W1 自动填充 |
 | v1.0.4 变更 | 首屏界面统一：原生首屏改用与登录加载页同源的品牌化渐变/大图标/卡片布局，并加入节点地址输入与「进入节点登录」按钮，去掉旧白卡样式 |
@@ -23,6 +23,7 @@
 | v1.0.8 变更 | 下拉刷新优先走网页页内刷新：向页面派发 `hailuo:pull-refresh`，新版网页只重新 `loadFeed` 当前 tab（不整页重载），完成后经桥接 `pullRefreshDone` 收起指示；旧节点/非时间线页面未接管事件时回退 `webView.reload()` |
 | v1.0.9 变更 | 修复 App 内视频卡片无法播放：WebView `shouldOverrideUrlLoading` 仅拦截主框架外链，YouTube/Vimeo/Bilibili iframe 子框架留在 WebView 内加载；允许用户点击卡片后媒体自动播放（`mediaPlaybackRequiresUserGesture = false`） |
 | v1.0.10 变更 | 网页登录页的「返回节点页」按钮与系统返回键改为回到节点地址输入页，不再直接退出 App；WebView 渲染进程异常退出时通过 `onRenderProcessGone` 重建并重新加载，退出时取消页面探测轮询并清理桥接，冷启动显示品牌加载页，修复退出后重开白屏 |
+| v1.0.11 变更 | 修复 App 内帖子图片灯箱无法缩放/上下平移：注入脚本给灯箱补 `touch-action:none`（兼容未带该标记的老节点），灯箱打开时上报 `pageScrollTop=false` 让原生下拉刷新让出手势，双指缩放与上下/左右拖动平移不再被 `SwipeRefreshLayout` 拦截或触发整页刷新；同时网页端灯箱改为平移跨手势累积并按裁剪框限位（网页端改动另见 `hailuo-node-cf` 仓库） |
 | R8 映射 | `app/build/outputs/mapping/release/mapping.txt`（每次发布随包归档，用于崩溃还原） |
 | 远程仓库 | 公开仓库 `https://github.com/tsjworldcode/hailuo-android`（2026-12-26 已公开） |
 | Actions 实跑（v1.0.0） | 工作流运行成功（run `51705330873`）；Release：<https://github.com/tsjworldcode/hailuo-android/releases/tag/v1.0.0> |

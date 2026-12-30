@@ -533,10 +533,12 @@ private val TRIGGER_WEB_PULL_REFRESH_JS = """
 """.trimIndent()
 
 /**
- * 下拉刷新滚动位置跟踪（由 App 在 onPageFinished 注入；不改网页端、不新增依赖）：
+ * 下拉刷新滚动位置跟踪 + 图片灯箱手势保护（由 App 在 onPageFinished 注入；不改网页端、不新增依赖）：
  * - 监听任意滚动容器（捕获阶段 scroll，覆盖 main.hailuo-main-scroll 与消息/群聊内嵌滚动列表）
  *   及 touchstart 落点所在可滚动祖先，滚动后/换页后通过既有 WebMessageListener 单向上报 atTop；
  * - 原生 SwipeRefreshLayout 用该状态决定「在顶部下拉才刷新、滚动中下拉只滚页面」；
+ * - 图片灯箱打开时：给灯箱补 touch-action:none（兼容未带该样式的老节点，避免 WebView 把双指缩放/拖动
+ *   当成浏览器手势取消 pointer 事件），并上报 atTop=false 让原生下拉刷新暂时让出手势，防止上下移动图片被刷新拦截；
  * - 兼容 Astro ViewTransitions（astro:after-swap / astro:page-load 后重新上报）。
  */
 private val PAGE_SCROLL_TRACKER_JS = """
@@ -544,6 +546,43 @@ private val PAGE_SCROLL_TRACKER_JS = """
   try {
     var bridge = window.hailuoAndroidBridge;
     if (!bridge || typeof bridge.postMessage !== 'function') return 'no-bridge';
+    // 图片灯箱手势锁：新版网页自带 data-hailuo-image-lightbox + touch-action:none；老节点由下面按结构补标记
+    var styleId = 'hailuo-app-gesture-style';
+    if (!document.getElementById(styleId)) {
+      var style = document.createElement('style');
+      style.id = styleId;
+      style.textContent = '[data-hailuo-image-lightbox],[data-hailuo-app-gesture-lock="true"]{touch-action:none!important;}';
+      (document.head || document.documentElement).appendChild(style);
+    }
+    function isImageLightbox(el) {
+      if (!el || el.nodeType !== 1) return false;
+      if (el.hasAttribute('data-hailuo-image-lightbox')) return true;
+      // 老节点 ImageLightbox 结构：全屏 fixed 的 role=dialog[aria-modal=true] 且内含图片
+      if (el.getAttribute('role') !== 'dialog' || el.getAttribute('aria-modal') !== 'true') return false;
+      if (!el.querySelector('img')) return false;
+      try {
+        var style = getComputedStyle(el);
+        return style.position === 'fixed' && style.display !== 'none' && style.visibility !== 'hidden';
+      } catch (e) { return false; }
+    }
+    function markImageLightboxes() {
+      try {
+        var list = document.querySelectorAll('[data-hailuo-image-lightbox],[role="dialog"][aria-modal="true"]');
+        for (var i = 0; i < list.length; i++) {
+          if (isImageLightbox(list[i])) list[i].setAttribute('data-hailuo-app-gesture-lock', 'true');
+        }
+      } catch (e) {}
+    }
+    function hasOpenImageLightbox() {
+      try {
+        var list = document.querySelectorAll('[data-hailuo-image-lightbox],[data-hailuo-app-gesture-lock="true"]');
+        for (var i = 0; i < list.length; i++) {
+          if (isImageLightbox(list[i]) && list[i].getClientRects().length > 0) return true;
+        }
+      } catch (e) {}
+      return false;
+    }
+    markImageLightboxes();
     if (window.__hailuoScrollTopBound) return 'bound';
     window.__hailuoScrollTopBound = true;
     var last = null;
@@ -582,7 +621,11 @@ private val PAGE_SCROLL_TRACKER_JS = """
         bridge.postMessage(JSON.stringify({ type: 'pageScrollTop', payload: { atTop: atTop } }));
       } catch (e) {}
     }
-    function report(el) { emit(computeAtTop(el)); }
+    function report(el) {
+      markImageLightboxes();
+      // 灯箱打开时视同「不可下拉刷新」，把手势留给灯箱缩放/平移
+      emit(!hasOpenImageLightbox() && computeAtTop(el));
+    }
     document.addEventListener('scroll', function (event) {
       var target = event.target;
       report(target && target.nodeType === 1 ? target : null);
@@ -596,11 +639,45 @@ private val PAGE_SCROLL_TRACKER_JS = """
     }, { capture: true, passive: true });
     document.addEventListener('astro:after-swap', function () {
       last = null;
+      markImageLightboxes();
       setTimeout(function () { report(null); }, 0);
     });
     document.addEventListener('astro:page-load', function () {
       setTimeout(function () { report(null); }, 0);
     });
+    // 灯箱/弹层挂载或关闭时重新上报（只关心 dialog/灯箱节点变化，避免普通 DOM 更新反复上报）
+    var observerScheduled = false;
+    function scheduleOverlayReport() {
+      if (observerScheduled) return;
+      observerScheduled = true;
+      setTimeout(function () {
+        observerScheduled = false;
+        report(null);
+      }, 0);
+    }
+    function nodeHasOverlay(node) {
+      if (!node || node.nodeType !== 1) return false;
+      if (node.matches && node.matches('[data-hailuo-image-lightbox],[role="dialog"][aria-modal="true"]')) return true;
+      return !!(node.querySelector && node.querySelector('[data-hailuo-image-lightbox],[role="dialog"][aria-modal="true"]'));
+    }
+    if (window.MutationObserver && document.documentElement) {
+      var observer = new MutationObserver(function (mutations) {
+        for (var m = 0; m < mutations.length; m++) {
+          var record = mutations[m];
+          var groups = [record.addedNodes, record.removedNodes];
+          for (var g = 0; g < groups.length; g++) {
+            var nodes = groups[g];
+            for (var i = 0; i < nodes.length; i++) {
+              if (nodeHasOverlay(nodes[i])) {
+                scheduleOverlayReport();
+                return;
+              }
+            }
+          }
+        }
+      });
+      observer.observe(document.documentElement, { childList: true, subtree: true });
+    }
     last = null;
     report(null);
     return 'bound';
