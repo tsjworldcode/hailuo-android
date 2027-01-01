@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "hailuo-android"
+rootProject.name = "hailuome-android"
 include(":app")

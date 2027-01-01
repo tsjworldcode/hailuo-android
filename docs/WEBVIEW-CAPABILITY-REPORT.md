@@ -5,7 +5,7 @@
 | 日期 | 2026-12-24 |
 | 环境 | Windows 11 Pro · JDK 21.0.13.1 · Gradle 8.14.3 · AGP 8.13.2 · Kotlin 2.3.21 |
 | Android 配置 | compileSdk 36 / targetSdk 36 / minSdk 29（Android 10） |
-| 工程 | `hailuo-android`（包名 `io.github.tsjworldcode.hailuome`） |
+| 工程 | `hailuome-android`（包名 `io.github.tsjworldcode.hailuome`） |
 | 测试节点 | `https://hailuo-web-5da477-67d8947e7678d16c63786f498d09.pages.dev`（HTTP 200，`/deploy-env.json` 200，`/auth/login-params` 200） |
 | 测试方式 | 纯软件：Android Emulator（AVD），无真机 |
 | 本版更新 | 2026-12-24 续测：使用确认后的测试凭证完成站主登录与登录后核心页面/写操作/退出流程验证 |
@@ -279,7 +279,7 @@ adb.exe shell am start -n io.github.tsjworldcode.hailuome/.MainActivity
   - `web/src/components/Timeline.tsx` 监听 `window` 的 `hailuo:pull-refresh`：同步 `event.preventDefault()` 接管；只对当前 feed tab 调 `loadFeed({ cursorParam: null, append: false, soft: true })` 重新拉首屏，保留旧列表直到新数据返回；`pullRefreshInFlight` 串行化防重复；已有首屏/翻页加载中则不并发重拉；完成/失败均通知原生收起刷新指示。
   - `web/src/lib/appBridge.ts` 新增 `notifyPullRefreshDone()`（单向 `postMessage({ type: 'pullRefreshDone' })`，无桥接时空操作，不写日志/不读 localStorage）。
   - 新增契约测试 `web/scripts/test-timeline-pull-refresh.mjs`（11/0）并注册 `npm run test:timeline-pull-refresh`；`typecheck` 0 error、`web build` 成功。
-- App 端（`hailuo-android`）：
+- App 端（`hailuome-android`）：
   - `WebScreen.kt` 下拉监听改为先 `evaluateJavascript(TRIGGER_WEB_PULL_REFRESH_JS)` 派发 `new CustomEvent('hailuo:pull-refresh', { cancelable: true })`：被网页 `preventDefault()`（返回 `handled`）时等待 `pullRefreshDone`；未接管（旧节点/非时间线页面）或异常时回退 `webView.reload()`。
   - `HailuoAppBridge.kt` 新增 `onPullRefreshDone` 构造回调，在 id 校验前处理单向 `pullRefreshDone` 消息（仍经 main frame + 同 origin 校验，不回执）。
   - 15 秒超时兜底保持不变；`onPageFinished` 收起刷新指示的逻辑继续覆盖旧节点 reload 路径。

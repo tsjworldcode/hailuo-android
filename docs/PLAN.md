@@ -1,4 +1,4 @@
-# 海螺安卓客户端（hailuo-android）落地开发计划
+# 海螺安卓客户端（hailuome-android）落地开发计划
 
 | 项目 | 内容 |
 |---|---|
@@ -6,7 +6,7 @@
 | 日期 | 2026-12-24 |
 | 状态 | 基本完成（App v1.0.11）：Phase 0–4 已完成（签名 release APK + R8 构建与模拟器回归通过；测试节点私信身份已对齐并验证双向加密私信收发；原生首屏统一为品牌加载页同源样式，带节点地址输入并直接进入网页登录；登录流程为原生仅填节点网址 + 节点网页登录一次，网页登录页保持登录 24 小时开关与窄屏样式打磨，App 不保存密码；帖子图片灯箱支持双指缩放与上下/左右平移，灯箱打开时让出原下拉刷新手势）；剩余真机补验语音/扫码与 TOTP 真实账号回归 |
 | 目标平台 | Android（首版只做 Android） |
-| 关联仓库 | 本仓库 `E:\project\hailuo-android`（新建）；网页端 `E:\project\hailuo-node-cf\web`（只做少量适配） |
+| 关联仓库 | 本仓库 `E:\project\hailuo-android`（新建；GitHub 仓库 2027-01-01 更名为 `hailuome-android`，本地目录名暂保留）；网页端 `E:\project\hailuo-node-cf\web`（只做少量适配） |
 | 不修改 | Worker A / Worker B 的运行时代码与接口契约（首版） |
 
 ---
@@ -262,7 +262,7 @@
 > **包名（applicationId）说明**：包名是 Android 系统识别 App 的唯一技术标识（惯例为反写域名），影响安装/覆盖升级、数据目录与未来的商店身份；用户看到的名称是 `app_name`「海螺」，与包名无关。本项目没有自有域名，采用**基于 GitHub 账号的命名空间** `io.github.tsjworldcode.hailuome`：`tsjworldcode` 是项目实际控制的 GitHub 身份，`io.github.<用户名>.*` 是开源 Java/Android 项目常用写法，归属清晰且无需买域名。候选 `com.hailuome-node.android` **不合法**（Android 包名每一段必须是合法标识符，不能含连字符 `-`）；去掉连字符的 `com.hailuome.node.android` 虽合法，但不代表自有域名，故不采用。首次发布后再改 `applicationId`，系统会把它当成另一个 App，无法覆盖升级、旧数据无法沿用；因此本次已锁定。
 
 ```
-hailuo-android/
+hailuome-android/
 ├─ README.md
 ├─ docs/
 │  ├─ PLAN.md                         # 本文件
@@ -536,7 +536,7 @@ adb devices
 
 | # | 决策 | 当前决定 | 状态 |
 |---|---|---|---|
-| 1 | 项目名 / 包名 / 显示名 | `hailuo-android` / `io.github.tsjworldcode.hailuome` / 「海螺」；`com.hailuome-node.android` 含连字符不合法，不采用 | ✅ 已定（采用推荐） |
+| 1 | 项目名 / 包名 / 显示名 | `hailuome-android`（2027-01-01 由 `hailuo-android` 更名）/ `io.github.tsjworldcode.hailuome` / 「海螺」；`com.hailuome-node.android` 含连字符不合法，不采用 | ✅ 已定（采用推荐） |
 | 2 | 是否只做 Android | 首版只做 Android | 待确认（按默认执行） |
 | 3 | 最低 Android 版本 | Android 10（minSdk 29），覆盖约 94% 活跃设备 | ✅ 已定 |
 | 4 | 是否允许改 `hailuo-node-cf/web` 做 W1–W3 | 允许（少量、向后兼容改动）；不允许则自动填充/持久登录/Blob 下载只能降级 | ✅ 已确认允许 |
@@ -593,3 +593,4 @@ adb devices
 | v2.10 | 2026-12-27 | 发布 App v1.0.9（`versionCode 10`）：修复 App 内视频卡片无法播放——WebView 仅拦截主框架外链，iframe 子框架留在 App 内加载，并允许点击后媒体自动播放；本机单测、lint、release 构建通过（2,457,761 字节）；推送 `v1.0.9` tag 触发 Actions 出包 |
 | v2.11 | 2026-12-28 | 发布 App v1.0.10（`versionCode 11`）：网页登录页返回改为回到节点地址输入页；修复退出后重开白屏（渲染进程崩溃自动重建 WebView、退出取消轮询、冷启动品牌加载页）；本机单测、lint、release 构建通过（2,457,765 字节）；推送 `v1.0.10` tag 触发 Actions 出包 |
 | v2.12 | 2026-12-30 | 准备 App v1.0.11（`versionCode 12`）：App 内帖子图片灯箱支持双指放大缩小与上下/左右平移——注入样式补 `touch-action:none`（老节点按结构识别补标记），灯箱打开时上报 `pageScrollTop=false` 让原生下拉刷新让出手势；网页端灯箱同步改为跨手势累积平移并按裁剪框限位；本机单测、lint、release 构建通过（2,457,769 字节），Android 16 模拟器验证拖动/双指/下拉刷新回归，未推送 tag |
+| v2.13 | 2027-01-01 | 仓库更名：GitHub 仓库 `tsjworldcode/hailuo-android` 更名为 `tsjworldcode/hailuome-android`（与包名 `io.github.tsjworldcode.hailuome` 及 `hailuome` 仓库命名对齐，旧地址由 GitHub 自动重定向）；同步更新本地 `origin`、README/PLAN/NOTICE/docs 链接、`settings.gradle.kts` 的 `rootProject.name` 及 Actions 制品/附件前缀（v1.0.12 起为 `hailuome-android-<tag>.apk`，历史 Release 附件保持原名）；本地目录 `E:\project\hailuo-android` 暂不改名 |

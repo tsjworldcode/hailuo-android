@@ -1,4 +1,4 @@
-# 海螺安卓客户端（hailuo-android）发布手册
+# 海螺安卓客户端（hailuome-android）发布手册
 
 本文覆盖 release 签名、R8 混淆、构建校验、GitHub Actions 出包与发布检查清单。密钥与密码**绝不入库**。
 
@@ -25,22 +25,24 @@
 | v1.0.10 变更 | 网页登录页的「返回节点页」按钮与系统返回键改为回到节点地址输入页，不再直接退出 App；WebView 渲染进程异常退出时通过 `onRenderProcessGone` 重建并重新加载，退出时取消页面探测轮询并清理桥接，冷启动显示品牌加载页，修复退出后重开白屏 |
 | v1.0.11 变更 | 修复 App 内帖子图片灯箱无法缩放/上下平移：注入脚本给灯箱补 `touch-action:none`（兼容未带该标记的老节点），灯箱打开时上报 `pageScrollTop=false` 让原生下拉刷新让出手势，双指缩放与上下/左右拖动平移不再被 `SwipeRefreshLayout` 拦截或触发整页刷新；同时网页端灯箱改为平移跨手势累积并按裁剪框限位（网页端改动另见 `hailuo-node-cf` 仓库） |
 | R8 映射 | `app/build/outputs/mapping/release/mapping.txt`（每次发布随包归档，用于崩溃还原） |
-| 远程仓库 | 公开仓库 `https://github.com/tsjworldcode/hailuo-android`（2026-12-26 已公开） |
-| Actions 实跑（v1.0.0） | 工作流运行成功（run `51705330873`）；Release：<https://github.com/tsjworldcode/hailuo-android/releases/tag/v1.0.0> |
+| 远程仓库 | 公开仓库 `https://github.com/tsjworldcode/hailuome-android`（2026-12-26 已公开；2027-01-01 由 `hailuo-android` 更名，旧地址由 GitHub 自动重定向） |
+| Actions 实跑（v1.0.0） | 工作流运行成功（run `51705330873`）；Release：<https://github.com/tsjworldcode/hailuome-android/releases/tag/v1.0.0> |
 | Actions 出包 APK（v1.0.0） | `hailuo-android-v1.0.0.apk`（2,459,136 字节，SHA-256 `4662dff5fc9bef13353925513b55aade28ba87dec1c6f7b5f9942c53aad8983e`）；`apksigner` 验证通过，证书 SHA-256 与本机一致 |
 | v1.0.1 变更 | 真机反馈修复：App 图标改为网页端同款海螺图标；新增原生品牌登录加载页（`NodeLoadingOverlay`）；网页端窄屏恢复顶部 NavBar + 底部 MobileBottomNav，时间线全宽 |
-| Actions 实跑（v1.0.1） | 工作流运行成功（run `51740885531`）；Release：<https://github.com/tsjworldcode/hailuo-android/releases/tag/v1.0.1>；附件 `hailuo-android-v1.0.1.apk`（2,477,224 字节，SHA-256 `ff4902ff137f1bef9c1ae8eadb118a3b19eeb1ef401cd6e1a4f7cead54faef4b`）、`.sha256`、`mapping-v1.0.1.txt`；下载后 `apksigner` 验证通过，证书 SHA-256 与本机一致 |
-| Actions 实跑（v1.0.2） | 工作流运行成功（run `51747276033`）；Release：<https://github.com/tsjworldcode/hailuo-android/releases/tag/v1.0.2>；附件 `hailuo-android-v1.0.2.apk`（2,477,224 字节，SHA-256 `a5a47e2cf2d298f4cf2a5abf5c619202fde15cbdc32e17870f56b0cbf40ca2cc`）、`.sha256`、`mapping-v1.0.2.txt` |
-| Actions 实跑（v1.0.3） | 工作流运行成功（run `51751730328`）；Release：<https://github.com/tsjworldcode/hailuo-android/releases/tag/v1.0.3>；附件 `hailuo-android-v1.0.3.apk`（2,460,840 字节，SHA-256 `e14e1b49fc6d85e5829e901c0dd2b3f01a2158ac0587250895445a8ce7c15ec6`）、`.sha256`、`mapping-v1.0.3.txt` |
-| Actions 实跑（v1.0.4） | 工作流运行成功（run `51889734945`）；Release：<https://github.com/tsjworldcode/hailuo-android/releases/tag/v1.0.4>；附件 `hailuo-android-v1.0.4.apk`（2,460,840 字节，SHA-256 `720a668fe7848f75eef6327bf1a5dc4ef255ba59cf38ca7fff3183fc744a8607`）、`.sha256`、`mapping-v1.0.4.txt` |
-| Actions 实跑（v1.0.5） | 工作流运行成功（run `51956963619`）；Release：<https://github.com/tsjworldcode/hailuo-android/releases/tag/v1.0.5>；附件 `hailuo-android-v1.0.5.apk`（2,441,080 字节，SHA-256 `2772d2d98abc54b8442737fcfeaf8cc976cc6ffc5b0ed1ea7c9048d955542444`）、`.sha256`、`mapping-v1.0.5.txt`；下载后 `apksigner` 验证通过，证书 SHA-256 与本机一致 |
-| Actions 实跑（v1.0.6） | 工作流运行成功（run `51959691579`）；Release：<https://github.com/tsjworldcode/hailuo-android/releases/tag/v1.0.6>；附件 `hailuo-android-v1.0.6.apk`（2,441,080 字节，SHA-256 `fa6d5f6cbba46028f2ee1eccc0343f7e4339101463a38de82411ece9bfd5e566`）、`.sha256`、`mapping-v1.0.6.txt`；下载后 `apksigner` 验证通过，证书 SHA-256 与本机一致 |
-| Actions 实跑（v1.0.7） | 工作流运行成功（run `52053467833`）；Release：<https://github.com/tsjworldcode/hailuo-android/releases/tag/v1.0.7>；附件 `hailuo-android-v1.0.7.apk`（2,457,765 字节，SHA-256 `be7b4a35ab7bd34e3c7d18de89ca98893955d6450b43f1ea8d1f39c38dc11d4a`）、`.sha256`、`mapping-v1.0.7.txt`；下载后 `apksigner` 验证通过，证书 SHA-256 与本机一致 |
-| Actions 实跑（v1.0.8） | 工作流运行成功（run `52055840289`）；Release：<https://github.com/tsjworldcode/hailuo-android/releases/tag/v1.0.8>；附件 `hailuo-android-v1.0.8.apk`（2,457,761 字节，SHA-256 `e64a8a8f9abba6f3861331a1230e11295e8bb1b241d68322b0e8c3a1d85ab613`）、`.sha256`、`mapping-v1.0.8.txt`；下载后 `apksigner` 验证通过，证书 SHA-256 与本机一致 |
-| Actions 实跑（v1.0.9） | 工作流运行成功（run `52130681852`）；Release：<https://github.com/tsjworldcode/hailuo-android/releases/tag/v1.0.9>；附件 `hailuo-android-v1.0.9.apk`（2,457,761 字节，SHA-256 `74f2e44f1a6312d34ef1cb54d022c7b46ef1ba03782f144c4c7034042dc74708`）、`.sha256`、`mapping-v1.0.9.txt` |
-| Actions 实跑（v1.0.10） | 工作流运行成功（run `52193153969`）；Release：<https://github.com/tsjworldcode/hailuo-android/releases/tag/v1.0.10>；附件 `hailuo-android-v1.0.10.apk`（2,457,765 字节，SHA-256 `889b31254c9ce6a632a392c8a0a5c089a9d216a34435b65aef3062469dbf08d0`）、`.sha256`、`mapping-v1.0.10.txt` |
+| Actions 实跑（v1.0.1） | 工作流运行成功（run `51740885531`）；Release：<https://github.com/tsjworldcode/hailuome-android/releases/tag/v1.0.1>；附件 `hailuo-android-v1.0.1.apk`（2,477,224 字节，SHA-256 `ff4902ff137f1bef9c1ae8eadb118a3b19eeb1ef401cd6e1a4f7cead54faef4b`）、`.sha256`、`mapping-v1.0.1.txt`；下载后 `apksigner` 验证通过，证书 SHA-256 与本机一致 |
+| Actions 实跑（v1.0.2） | 工作流运行成功（run `51747276033`）；Release：<https://github.com/tsjworldcode/hailuome-android/releases/tag/v1.0.2>；附件 `hailuo-android-v1.0.2.apk`（2,477,224 字节，SHA-256 `a5a47e2cf2d298f4cf2a5abf5c619202fde15cbdc32e17870f56b0cbf40ca2cc`）、`.sha256`、`mapping-v1.0.2.txt` |
+| Actions 实跑（v1.0.3） | 工作流运行成功（run `51751730328`）；Release：<https://github.com/tsjworldcode/hailuome-android/releases/tag/v1.0.3>；附件 `hailuo-android-v1.0.3.apk`（2,460,840 字节，SHA-256 `e14e1b49fc6d85e5829e901c0dd2b3f01a2158ac0587250895445a8ce7c15ec6`）、`.sha256`、`mapping-v1.0.3.txt` |
+| Actions 实跑（v1.0.4） | 工作流运行成功（run `51889734945`）；Release：<https://github.com/tsjworldcode/hailuome-android/releases/tag/v1.0.4>；附件 `hailuo-android-v1.0.4.apk`（2,460,840 字节，SHA-256 `720a668fe7848f75eef6327bf1a5dc4ef255ba59cf38ca7fff3183fc744a8607`）、`.sha256`、`mapping-v1.0.4.txt` |
+| Actions 实跑（v1.0.5） | 工作流运行成功（run `51956963619`）；Release：<https://github.com/tsjworldcode/hailuome-android/releases/tag/v1.0.5>；附件 `hailuo-android-v1.0.5.apk`（2,441,080 字节，SHA-256 `2772d2d98abc54b8442737fcfeaf8cc976cc6ffc5b0ed1ea7c9048d955542444`）、`.sha256`、`mapping-v1.0.5.txt`；下载后 `apksigner` 验证通过，证书 SHA-256 与本机一致 |
+| Actions 实跑（v1.0.6） | 工作流运行成功（run `51959691579`）；Release：<https://github.com/tsjworldcode/hailuome-android/releases/tag/v1.0.6>；附件 `hailuo-android-v1.0.6.apk`（2,441,080 字节，SHA-256 `fa6d5f6cbba46028f2ee1eccc0343f7e4339101463a38de82411ece9bfd5e566`）、`.sha256`、`mapping-v1.0.6.txt`；下载后 `apksigner` 验证通过，证书 SHA-256 与本机一致 |
+| Actions 实跑（v1.0.7） | 工作流运行成功（run `52053467833`）；Release：<https://github.com/tsjworldcode/hailuome-android/releases/tag/v1.0.7>；附件 `hailuo-android-v1.0.7.apk`（2,457,765 字节，SHA-256 `be7b4a35ab7bd34e3c7d18de89ca98893955d6450b43f1ea8d1f39c38dc11d4a`）、`.sha256`、`mapping-v1.0.7.txt`；下载后 `apksigner` 验证通过，证书 SHA-256 与本机一致 |
+| Actions 实跑（v1.0.8） | 工作流运行成功（run `52055840289`）；Release：<https://github.com/tsjworldcode/hailuome-android/releases/tag/v1.0.8>；附件 `hailuo-android-v1.0.8.apk`（2,457,761 字节，SHA-256 `e64a8a8f9abba6f3861331a1230e11295e8bb1b241d68322b0e8c3a1d85ab613`）、`.sha256`、`mapping-v1.0.8.txt`；下载后 `apksigner` 验证通过，证书 SHA-256 与本机一致 |
+| Actions 实跑（v1.0.9） | 工作流运行成功（run `52130681852`）；Release：<https://github.com/tsjworldcode/hailuome-android/releases/tag/v1.0.9>；附件 `hailuo-android-v1.0.9.apk`（2,457,761 字节，SHA-256 `74f2e44f1a6312d34ef1cb54d022c7b46ef1ba03782f144c4c7034042dc74708`）、`.sha256`、`mapping-v1.0.9.txt` |
+| Actions 实跑（v1.0.10） | 工作流运行成功（run `52193153969`）；Release：<https://github.com/tsjworldcode/hailuome-android/releases/tag/v1.0.10>；附件 `hailuo-android-v1.0.10.apk`（2,457,765 字节，SHA-256 `889b31254c9ce6a632a392c8a0a5c089a9d216a34435b65aef3062469dbf08d0`）、`.sha256`、`mapping-v1.0.10.txt` |
 
 > APK 的 SHA-256 每次重新构建都会变化（取决于构建环境/时间戳等）；GitHub Actions 发布时会重新生成 `.sha256` 文件，以 Release 附件里的 `.sha256` 为准。
+>
+> 仓库更名说明（2027-01-01）：v1.0.11 及以前的 Release 附件仍保留当时上传的文件名 `hailuo-android-v<版本>.apk` / `.sha256`；v1.0.12 起新附件统一使用 `hailuome-android-v<版本>.apk` / `.sha256`。
 
 ## 2. 签名密钥与保管
 
@@ -91,7 +93,7 @@ Set-Content 'app\build\outputs\apk\release\app-release.apk.sha256' "$hash  app-r
 工作流：`.github/workflows/android.yml`
 
 - **push / PR / 手动触发**：运行单测、`lintDebug`、`assembleDebug`，上传 debug APK 制品（保留 14 天）。
-- **推送 `v*` tag**：额外构建**签名 release APK**，产出 `hailuo-android-<tag>.apk`、`.sha256`、`mapping-<tag>.txt`，并自动创建/更新 GitHub Release。
+- **推送 `v*` tag**：额外构建**签名 release APK**，产出 `hailuome-android-<tag>.apk`、`.sha256`、`mapping-<tag>.txt`，并自动创建/更新 GitHub Release。
 - 首次使用前需在 GitHub 仓库 Settings → Secrets and variables → Actions 配置：
 
 | Secret | 说明 |
@@ -113,7 +115,7 @@ git push origin main --tags
 # 4) 等 GitHub Actions 完成，在 Releases 下载 APK 与 .sha256 做真机验收
 ```
 
-> 远程仓库已设为**公开**仓库 `https://github.com/tsjworldcode/hailuo-android`，4 个签名 Secrets 已配置；推送 `v*` tag 即触发自动出包与 Release。已确认 README、docs 与 Release 中不含密钥、密码或测试账号信息，后续发版继续保持此检查。
+> 远程仓库已设为**公开**仓库 `https://github.com/tsjworldcode/hailuome-android`（2027-01-01 由 `hailuo-android` 更名，旧地址自动重定向），4 个签名 Secrets 已配置；推送 `v*` tag 即触发自动出包与 Release。已确认 README、docs 与 Release 中不含密钥、密码或测试账号信息，后续发版继续保持此检查。
 
 ## 5. 发布前检查清单
 
